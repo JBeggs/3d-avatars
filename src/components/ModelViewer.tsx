@@ -109,7 +109,7 @@ export default function ModelViewer({
     // console.log('[ANIM] switched ->', target)
   }, [requestedAnimation, internalRequested, actions, mixer])
 
-  function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
+  function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null) {
     if (!actions) return
     // Track last state but don't short-circuit on it; variant may change key within same state
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
@@ -125,13 +125,13 @@ export default function ModelViewer({
     if (state === 'idle') key = findByPatterns([/\bidle\b/i])
     else if (state === 'walk') {
       if (variant === 'backward') key = findByPatterns([/walking\s*back/i, /backwards/i, /run\s*back/i])
-      else if (variant === 'turnLeft') key = findByPatterns([/(^|\b)left\s*turn(\b|$)/i, /turn.*left/i])
-      else if (variant === 'turnRight') key = findByPatterns([/(^|\b)right\s*turn(\b|$)/i, /turn.*right/i])
-      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i])
+      else if (variant === 'strafeLeft') key = findByPatterns([/\bstrafe\b.*left/i, /\bstrafing\b/i])
+      else if (variant === 'strafeRight') key = findByPatterns([/\bstrafe\b.*right/i, /\bstrafing\b/i])
+      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i, /\bstrafe\b/i])
     } else if (state === 'run') {
       if (variant === 'backward') key = findByPatterns([/run\s*back/i, /walking\s*back/i, /backwards/i])
       if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/run\s*forward/i])
-      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i])
+      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i, /\bstrafe\b/i])
     }
     if (!key) return
     if (currentActionRef.current === key) return

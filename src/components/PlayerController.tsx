@@ -11,7 +11,7 @@ interface PlayerControllerProps {
   turnSpeed?: number
   onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
   onAction?: (action: 'jump' | 'kick' | 'punch' | 'block_start' | 'block_end') => void
-  onMoveVariantChange?: (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => void
+  onMoveVariantChange?: (variant: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null) => void
 }
 
 export default function PlayerController({
@@ -27,7 +27,7 @@ export default function PlayerController({
   const forward = new THREE.Vector3(0, 0, -1)
   const right = new THREE.Vector3(1, 0, 0)
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
-  const lastVariant = useRef<'forward' | 'backward' | 'turnLeft' | 'turnRight' | null>(null)
+  const lastVariant = useRef<'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null>(null)
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -71,11 +71,13 @@ export default function PlayerController({
 
     const absX = Math.abs(inputX)
     const absZ = Math.abs(inputZ)
-    const pureTurn = absX > 0 && absZ === 0
-    let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
-    if (pureTurn) {
-      target.rotation.y += (inputX < 0 ? 1 : -1) * turnSpeed * dt
-      variant = inputX < 0 ? 'turnLeft' : 'turnRight'
+    let variant: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null = null
+
+    if (absX > 0 && absZ === 0) {
+      // Strafe left/right without changing facing
+      const rightVec = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
+      target.position.addScaledVector(rightVec, dist * (inputX > 0 ? 1 : -1))
+      variant = inputX > 0 ? 'strafeRight' : 'strafeLeft'
     } else if (absX !== 0 || absZ !== 0) {
       const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)
@@ -94,7 +96,7 @@ export default function PlayerController({
       else if (inputZ > 0) variant = 'backward'
     }
 
-    const translating = !pureTurn && (absX !== 0 || absZ !== 0)
+    const translating = (absX !== 0 || absZ !== 0)
     const newState: 'idle' | 'walk' | 'run' = translating ? (isRun ? 'run' : 'walk') : 'idle'
     if (newState !== lastState.current) {
       lastState.current = newState
