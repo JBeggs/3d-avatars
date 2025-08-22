@@ -25,6 +25,7 @@ import type { EnvironmentPreset } from './config'
 
 // Available models
 const MODELS = [
+  { name: 'Spongebob (High-Pro)', path: '/models/sponge-bob-high-pro.glb', size: '2.3MB' },
   { name: 'Angry Birds Red', path: '/models/angry-birds-red/angry-birds-red.gltf', size: '-' },
   { name: 'First Order Trooper', path: '/models/first-order-trooper/first-order-trooper.gltf', size: '-' },
   { name: 'Fortnite Harley Quinn', path: '/models/fortnite-harley-quinn/fortnite-harley-quinn.gltf', size: '-' },
