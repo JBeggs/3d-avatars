@@ -173,6 +173,22 @@ export default function ModelViewer({
     action.getMixer().addEventListener('finished', handler)
   }
 
+  function playLoopingAction(nameHints: string[]) {
+    if (!actions || !mixer) return
+    const keys = Object.keys(actions)
+    const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
+    const key = nameHints.map(find).find(Boolean)
+    if (!key) return
+    mixer.stopAllAction()
+    const action = actions[key]
+    if (!action) return
+    action.reset()
+    action.setLoop(THREE.LoopRepeat, Infinity)
+    action.clampWhenFinished = false
+    action.fadeIn(0.05).play()
+    currentActionRef.current = key
+  }
+
   // Deep diagnostic logging without mutating the scene
   useEffect(() => {
     if (!scene) return
@@ -292,7 +308,9 @@ export default function ModelViewer({
         onAction={(action) => {
           if (action === 'jump') playOneShotAction(['jump'])
           if (action === 'kick') playOneShotAction(['kick', 'mma_kick'])
-          if (action === 'punch') playOneShotAction(['punch', 'boxing', 'melee', 'strike'])
+          if (action === 'punch') playOneShotAction(['punch', 'boxing', 'melee', 'strike', 'attack'])
+          if (action === 'block_start') playLoopingAction(['block', 'guard', 'defend', 'shield'])
+          if (action === 'block_end') setMoveAnimation(lastMoveStateRef.current)
         }}
       />
       {/* Third person camera that follows the model */}

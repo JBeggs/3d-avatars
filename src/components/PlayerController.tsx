@@ -10,7 +10,7 @@ interface PlayerControllerProps {
   runMultiplier?: number
   turnSpeed?: number
   onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
-  onAction?: (action: 'jump' | 'kick' | 'punch') => void
+  onAction?: (action: 'jump' | 'kick' | 'punch' | 'block_start' | 'block_end') => void
 }
 
 export default function PlayerController({
@@ -33,9 +33,15 @@ export default function PlayerController({
         if (e.code === 'Space') onAction?.('jump')
         if (e.code === 'KeyI') onAction?.('kick')
         if (e.code === 'KeyO' || e.code === 'KeyP') onAction?.('punch')
+        if (e.code === 'KeyB') onAction?.('block_start')
       }
     }
-    const up = (e: KeyboardEvent) => { keys.current[e.code] = false }
+    const up = (e: KeyboardEvent) => {
+      keys.current[e.code] = false
+      if (!e.repeat) {
+        if (e.code === 'KeyB') onAction?.('block_end')
+      }
+    }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => {
