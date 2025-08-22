@@ -129,18 +129,23 @@ export default function ModelViewer({
     console.log('[ANIM] switched ->', target)
   }, [requestedAnimation, internalRequested, actions, mixer])
 
-  function setMoveAnimation(state: 'idle' | 'walk' | 'run') {
+  function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
     if (!actions) return
     if (lastMoveStateRef.current === state) return
     lastMoveStateRef.current = state
     const keys = Object.keys(actions)
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
-    const map: Record<typeof state, string | undefined> = {
-      idle: find('idle'),
-      walk: find('walk') || find('run') || find('moving'),
-      run: find('run') || find('walk') || find('moving')
+    let key: string | undefined
+    if (state === 'idle') key = find('idle')
+    else if (state === 'walk') {
+      if (variant === 'backward') key = find('walk back') || find('walking backwards') || find('run back')
+      else if (variant === 'turnLeft') key = find('left turn') || find('turn left')
+      else if (variant === 'turnRight') key = find('right turn') || find('turn right')
+      key = key || find('walk') || find('running') || find('moving')
+    } else if (state === 'run') {
+      if (variant === 'backward') key = find('run back') || find('walking backwards')
+      key = key || find('running') || find('run') || find('walk')
     }
-    const key = map[state]
     if (!key) return
     if (currentActionRef.current === key) return
     mixer.stopAllAction()
@@ -305,6 +310,7 @@ export default function ModelViewer({
         onMoveStateChange={(state) => {
           setMoveAnimation(state)
         }}
+        onMoveVariantChange={(variant) => setMoveAnimation(lastMoveStateRef.current, variant)}
         onAction={(action) => {
           if (action === 'jump') playOneShotAction(['jump'])
           if (action === 'kick') playOneShotAction(['kick', 'mma_kick'])

@@ -11,6 +11,7 @@ interface PlayerControllerProps {
   turnSpeed?: number
   onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
   onAction?: (action: 'jump' | 'kick' | 'punch' | 'block_start' | 'block_end') => void
+  onMoveVariantChange?: (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => void
 }
 
 export default function PlayerController({
@@ -19,12 +20,14 @@ export default function PlayerController({
   runMultiplier = 2,
   turnSpeed = 3,
   onMoveStateChange,
-  onAction
+  onAction,
+  onMoveVariantChange
 }: PlayerControllerProps) {
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
   const right = new THREE.Vector3(1, 0, 0)
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
+  const lastVariant = useRef<'forward' | 'backward' | 'turnLeft' | 'turnRight' | null>(null)
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -67,6 +70,7 @@ export default function PlayerController({
     if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
 
     const moving = inputX !== 0 || inputZ !== 0
+    let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
     if (moving) {
       const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)
@@ -79,12 +83,23 @@ export default function PlayerController({
 
       forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
       target.position.addScaledVector(forward, dist)
+
+      // Determine forward/backward by input Z
+      if (inputZ < 0) variant = 'forward'
+      else if (inputZ > 0) variant = 'backward'
+    } else if (inputX !== 0) {
+      variant = inputX < 0 ? 'turnLeft' : 'turnRight'
     }
 
     const newState: 'idle' | 'walk' | 'run' = moving ? (isRun ? 'run' : 'walk') : 'idle'
     if (newState !== lastState.current) {
       lastState.current = newState
       onMoveStateChange?.(newState)
+    }
+
+    if (variant !== lastVariant.current) {
+      lastVariant.current = variant
+      onMoveVariantChange?.(variant)
     }
   })
 
