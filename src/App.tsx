@@ -189,30 +189,52 @@ function App() {
         
         <PerformanceMonitor metrics={performanceMetrics} />
         
-        {/* Animation picker */}
-        {animNames.length > 0 && (
-          <div className="panel">
-            <div className="section-title">🎬 Animations</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {animNames.map((name) => (
-                <button
-                  key={name}
-                  onClick={() => setRequestedAnim(name)}
-                  style={{
-                    padding: '6px 10px',
-                    background: requestedAnim === name ? '#535bf2' : 'transparent',
-                    color: '#fff',
-                    border: '1px solid #333',
-                    borderRadius: 6,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
+        {/* Animation picker (grouped by variants under base headings) */}
+        {animNames.length > 0 && (() => {
+          const groups: Record<string, string[]> = {}
+          const baseOf = (n: string) => {
+            // Strip trailing numeric or roman numeral variants (e.g., "Turn Left 2" / "Turn Left III")
+            const withoutParens = n.replace(/\s*\([^)]*\)$/, '')
+            const trimmed = withoutParens.replace(/\s+(?:[0-9]+|I{1,3}|IV|V|VI{0,3}|IX|X)$/i, '')
+            return trimmed.trim()
+          }
+          for (const name of animNames) {
+            const b = baseOf(name)
+            if (!groups[b]) groups[b] = []
+            groups[b].push(name)
+          }
+          const entries = Object.entries(groups).sort((a,b) => a[0].localeCompare(b[0]))
+          return (
+            <div className="panel">
+              <div className="section-title">🎬 Animations</div>
+              <div style={{ maxHeight: 320, overflow: 'auto', paddingRight: 8 }}>
+                {entries.map(([base, variants]) => (
+                  <div key={base} style={{ marginBottom: 10 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 6 }}>{base}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {variants.sort((a,b)=>a.localeCompare(b)).map((name) => (
+                        <button
+                          key={name}
+                          onClick={() => setRequestedAnim(name)}
+                          style={{
+                            padding: '6px 10px',
+                            background: requestedAnim === name ? '#535bf2' : 'transparent',
+                            color: '#fff',
+                            border: '1px solid #333',
+                            borderRadius: 6,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
         
         <OptimizationControls 
           modelPath={currentModel.path}
