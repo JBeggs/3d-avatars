@@ -43,22 +43,29 @@ export default function PlayerController({
     const speed = moveSpeed * (isRun ? runMultiplier : 1)
     const dist = speed * dt
 
-    // Rotation with A/D or ArrowLeft/ArrowRight
-    const rotateLeft = !!keys.current['KeyA'] || !!keys.current['ArrowLeft']
-    const rotateRight = !!keys.current['KeyD'] || !!keys.current['ArrowRight']
-    if (rotateLeft) target.rotation.y += turnSpeed * dt
-    if (rotateRight) target.rotation.y -= turnSpeed * dt
+    // Always face and move toward pressed direction (W/A/S/D or arrows)
+    let inputX = 0
+    let inputZ = 0
+    if (keys.current['KeyA'] || keys.current['ArrowLeft']) inputX -= 1
+    if (keys.current['KeyD'] || keys.current['ArrowRight']) inputX += 1
+    if (keys.current['KeyW'] || keys.current['ArrowUp']) inputZ -= 1
+    if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
 
-    // Move forward/back with W/S (or arrows) relative to facing
-    const forwardPressed = !!keys.current['KeyW'] || !!keys.current['ArrowUp']
-    const backwardPressed = !!keys.current['KeyS'] || !!keys.current['ArrowDown']
-    const moveDir = (forwardPressed ? 1 : 0) + (backwardPressed ? -1 : 0)
-    if (moveDir !== 0) {
+    const moving = inputX !== 0 || inputZ !== 0
+    if (moving) {
+      const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
+      const desiredYaw = Math.atan2(dir.x, dir.z)
+      const currentYaw = target.rotation.y
+      let delta = desiredYaw - currentYaw
+      delta = (delta + Math.PI) % (Math.PI * 2) - Math.PI
+      const maxStep = turnSpeed * dt
+      const step = THREE.MathUtils.clamp(delta, -maxStep, maxStep)
+      target.rotation.y = currentYaw + step
+
       forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
-      target.position.addScaledVector(forward, dist * moveDir)
+      target.position.addScaledVector(forward, dist)
     }
 
-    const moving = moveDir !== 0
     const newState: 'idle' | 'walk' | 'run' = moving ? (isRun ? 'run' : 'walk') : 'idle'
     if (newState !== lastState.current) {
       lastState.current = newState
