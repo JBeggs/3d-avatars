@@ -9,17 +9,20 @@ interface PlayerControllerProps {
   moveSpeed?: number
   runMultiplier?: number
   turnSpeed?: number
+  onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
 }
 
 export default function PlayerController({
   targetRef,
   moveSpeed = 2,
   runMultiplier = 2,
-  turnSpeed = 1.5
+  turnSpeed = 3,
+  onMoveStateChange
 }: PlayerControllerProps) {
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
   const right = new THREE.Vector3(1, 0, 0)
+  const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => { keys.current[e.code] = true }
@@ -40,19 +43,41 @@ export default function PlayerController({
     const speed = moveSpeed * (isRun ? runMultiplier : 1)
     const dist = speed * dt
 
-    // Rotate with arrows
-    if (keys.current['ArrowLeft']) target.rotateY(turnSpeed * dt)
-    if (keys.current['ArrowRight']) target.rotateY(-turnSpeed * dt)
+    // Build input vector from WASD
+    let inputX = 0
+    let inputZ = 0
+    if (keys.current['KeyA']) inputX -= 1
+    if (keys.current['KeyD']) inputX += 1
+    if (keys.current['KeyW'] || keys.current['ArrowUp']) inputZ -= 1
+    if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
 
-    // Compute local axes after rotation
-    forward.set(0, 0, -1).applyQuaternion(target.quaternion)
-    right.set(1, 0, 0).applyQuaternion(target.quaternion)
+    const moving = inputX !== 0 || inputZ !== 0
 
-    // Move with WASD / arrows
-    if (keys.current['KeyW'] || keys.current['ArrowUp']) target.position.addScaledVector(forward, dist)
-    if (keys.current['KeyS'] || keys.current['ArrowDown']) target.position.addScaledVector(forward, -dist)
-    if (keys.current['KeyA']) target.position.addScaledVector(right, -dist)
-    if (keys.current['KeyD']) target.position.addScaledVector(right, dist)
+    if (moving) {
+      // Desired direction in world XZ plane
+      const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
+      // Compute desired yaw (face movement direction)
+      const desiredYaw = Math.atan2(dir.x, dir.z) // radians
+      // Smoothly rotate toward desired yaw
+      const currentYaw = target.rotation.y
+      let delta = desiredYaw - currentYaw
+      // Wrap to [-PI, PI]
+      delta = (delta + Math.PI) % (Math.PI * 2) - Math.PI
+      const maxStep = turnSpeed * dt
+      const step = THREE.MathUtils.clamp(delta, -maxStep, maxStep)
+      target.rotation.y = currentYaw + step
+
+      // Move forward in facing direction
+      forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
+      target.position.addScaledVector(forward, dist)
+    }
+
+    // Emit movement state changes
+    const newState: 'idle' | 'walk' | 'run' = moving ? (isRun ? 'run' : 'walk') : 'idle'
+    if (newState !== lastState.current) {
+      lastState.current = newState
+      onMoveStateChange?.(newState)
+    }
   })
 
   return null

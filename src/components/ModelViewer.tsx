@@ -66,6 +66,7 @@ export default function ModelViewer({
   const { actions, mixer, clips } = useAnimations(animations, scene)
   const [internalRequested, setInternalRequested] = useState<string | null>(null)
   const currentActionRef = useRef<string | null>(null)
+  const lastMoveStateRef = useRef<'idle' | 'walk' | 'run'>('idle')
 
   // Report available animation names up to parent once
   useEffect(() => {
@@ -76,18 +77,14 @@ export default function ModelViewer({
     console.log('[ANIM] available', list)
     onAnimationsLoaded(list)
   }, [clips, actions, onAnimationsLoaded])
+  // Start idle by default if available
   useEffect(() => {
     if (!actions) return
-    // Try to find an animation clip that looks like "die" / "death" / similar.
-    const lower = Object.keys(actions).map(k => ({ key: k, l: k.toLowerCase() }))
-    const target = lower.find(x => x.l.includes('die') || x.l.includes('death') || x.l.includes('dead'))
-      || lower.find(x => x.l.includes('fall') || x.l.includes('lose'))
-      || lower[0]
-    if (target) {
-      console.log('[ANIM] playing', target.key)
-      actions[target.key]?.reset().fadeIn(0.2).play()
-    } else {
-      console.log('[ANIM] no matching clip names', Object.keys(actions))
+    const keys = Object.keys(actions)
+    const idleKey = keys.find(k => k.toLowerCase().includes('idle')) || keys[0]
+    if (idleKey) {
+      actions[idleKey]?.reset().fadeIn(0.2).play()
+      currentActionRef.current = idleKey
     }
   }, [actions])
 
@@ -130,6 +127,29 @@ export default function ModelViewer({
     currentActionRef.current = target
     console.log('[ANIM] switched ->', target)
   }, [requestedAnimation, internalRequested, actions, mixer])
+
+  function setMoveAnimation(state: 'idle' | 'walk' | 'run') {
+    if (!actions) return
+    if (lastMoveStateRef.current === state) return
+    lastMoveStateRef.current = state
+    const keys = Object.keys(actions)
+    const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
+    const map: Record<typeof state, string | undefined> = {
+      idle: find('idle'),
+      walk: find('walk') || find('run') || find('moving'),
+      run: find('run') || find('walk') || find('moving')
+    }
+    const key = map[state]
+    if (!key) return
+    if (currentActionRef.current === key) return
+    mixer.stopAllAction()
+    actions[key]?.reset().fadeIn(0.15).play()
+    currentActionRef.current = key
+    // Optionally tweak speed for run
+    if (state === 'run') actions[key]?.setEffectiveTimeScale(1.2)
+    if (state === 'walk') actions[key]?.setEffectiveTimeScale(1.0)
+    if (state === 'idle') actions[key]?.setEffectiveTimeScale(1.0)
+  }
 
   // Deep diagnostic logging without mutating the scene
   useEffect(() => {
@@ -242,7 +262,12 @@ export default function ModelViewer({
         rotation={[0, DEFAULTS.model.rotationY, 0]}
       />
       {/* Keyboard controls: WASD to move, arrows to turn, Shift to run */}
-      <PlayerController targetRef={meshRef as any} />
+      <PlayerController 
+        targetRef={meshRef as any}
+        onMoveStateChange={(state) => {
+          setMoveAnimation(state)
+        }}
+      />
       {/* Third person camera that follows the model */}
       <ThirdPersonCamera
         targetRef={meshRef as any}
