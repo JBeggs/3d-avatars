@@ -25,17 +25,7 @@ import type { EnvironmentPreset } from './config'
 
 // Available models
 const MODELS = [
-  { name: 'Spongebob (High-Pro)', path: '/models/sponge-bob-high-pro.glb', size: '2.3MB' },
-  { name: 'Angry Birds Red', path: '/models/angry-birds-red/angry-birds-red.gltf', size: '-' },
-  { name: 'First Order Trooper', path: '/models/first-order-trooper/first-order-trooper.gltf', size: '-' },
-  { name: 'Fortnite Harley Quinn', path: '/models/fortnite-harley-quinn/fortnite-harley-quinn.gltf', size: '-' },
-  { name: 'Geralt', path: '/models/geralt/geralt.gltf', size: '-' },
-  { name: 'Hector Rivera', path: '/models/hector-rivera/hector-rivera.gltf', size: '-' },
-  { name: 'Jack-Jack', path: '/models/jack-jack/jack-jack.gltf', size: '-' },
-  { name: 'Lara Croft', path: '/models/lara-croft/lara-croft.gltf', size: '-' },
-  { name: 'MK11 Reptile', path: '/models/mk11-reptile/mk11-reptile.gltf', size: '-' },
-  { name: 'Spongebob', path: '/models/spongebob/spongebob.gltf', size: '-' },
-  { name: 'Zombie', path: '/models/zombie/zombie.gltf', size: '-' }
+  { name: 'Spongebob (High-Pro)', path: '/models/sponge-bob-high-pro.glb', size: '2.3MB' }
 ]
 
 function App() {
