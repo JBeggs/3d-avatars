@@ -35,7 +35,7 @@ function App() {
   const [performanceMetrics, setPerformanceMetrics] = useState<any>(null)
   const [animNames, setAnimNames] = useState<string[]>([])
   const [requestedAnim, setRequestedAnim] = useState<string | null>(null)
-  
+  const online = typeof window !== 'undefined' ? navigator.onLine : true
   const currentModel = MODELS[selectedModel]
 
   // Local UI state (replaces Leva)
@@ -74,7 +74,9 @@ function App() {
           )}
           
           {/* Diagnostic lighting */}
-          <Environment preset={environmentPreset} background blur={0.5} />
+          {online && (
+            <Environment preset={environmentPreset} background blur={0.5} />
+          )}
           <ambientLight intensity={0.5} />
           <directionalLight
             position={[10, 10, 5]}
