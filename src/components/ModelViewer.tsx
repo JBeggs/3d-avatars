@@ -137,19 +137,24 @@ export default function ModelViewer({
     // Track last state but don't short-circuit on it; variant may change key within same state
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
-    const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
-    const prefer = (list: string[]) => list.map(s => find(s)).find(Boolean)
+    const findByPatterns = (patterns: (string|RegExp)[]) => {
+      for (const p of patterns) {
+        const hit = keys.find(k => typeof p === 'string' ? k.toLowerCase().includes(p) : p.test(k))
+        if (hit) return hit
+      }
+      return undefined
+    }
     let key: string | undefined
-    if (state === 'idle') key = prefer(['idle'])
+    if (state === 'idle') key = findByPatterns([/\bidle\b/i])
     else if (state === 'walk') {
-      if (variant === 'backward') key = prefer(['walking backwards','walk back','run back'])
-      else if (variant === 'turnLeft') key = prefer(['left turn','turn left'])
-      else if (variant === 'turnRight') key = prefer(['right turn','turn right'])
-      key = key || prefer(['catwalk idle to walk highknees','catwalk idle to walk crossed','walk','moving'])
+      if (variant === 'backward') key = findByPatterns([/walking\s*back/i, /backwards/i, /run\s*back/i])
+      else if (variant === 'turnLeft') key = findByPatterns([/(^|\b)left\s*turn(\b|$)/i, /turn.*left/i])
+      else if (variant === 'turnRight') key = findByPatterns([/(^|\b)right\s*turn(\b|$)/i, /turn.*right/i])
+      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i])
     } else if (state === 'run') {
-      if (variant === 'backward') key = prefer(['run back','walking backwards'])
-      if (!key && (variant === 'forward' || !variant)) key = prefer(['run forward'])
-      key = key || prefer(['running','run','walk'])
+      if (variant === 'backward') key = findByPatterns([/run\s*back/i, /walking\s*back/i, /backwards/i])
+      if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/run\s*forward/i])
+      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i])
     }
     if (!key) return
     if (currentActionRef.current === key) return
