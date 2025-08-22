@@ -92,30 +92,7 @@ export default function ModelViewer({
     }
   }, [actions, mixer])
 
-  // Keyboard → set internal requested animation (W/Shift+W)
-  useEffect(() => {
-    if (!actions) return
-    const pressed: Record<string, boolean> = {}
-    const keys = Object.keys(actions)
-    const has = (n: string) => keys.includes(n)
-    const update = () => {
-      const wantRun = !!pressed['KeyW'] && !!pressed['ShiftLeft']
-      const wantWalk = !!pressed['KeyW'] || !!pressed['ArrowUp']
-      let target: string | null = null
-      if (wantRun && has('Running')) target = 'Running'
-      else if (wantWalk && has('Walking')) target = 'Walking'
-      else if (!wantWalk && has('Scary Clown Idle')) target = 'Scary Clown Idle'
-      if (target && target !== internalRequested) setInternalRequested(target)
-    }
-    const down = (e: KeyboardEvent) => { pressed[e.code] = true; update() }
-    const up = (e: KeyboardEvent) => { pressed[e.code] = false; update() }
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-    }
-  }, [actions, internalRequested])
+  // Removed internal key-driven animation switcher to avoid conflicts with PlayerController
 
   // Respond to explicit or internal animation requests
   useEffect(() => {
