@@ -9,7 +9,7 @@ interface PlayerControllerProps {
   turnSpeed?: number
   onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
   onAction?: (action: 'jump' | 'kick' | 'punch' | 'block_start' | 'block_end') => void
-  onMoveVariantChange?: (variant: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null) => void
+  onMoveVariantChange?: (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => void
 }
 
 export default function PlayerController({
@@ -24,7 +24,7 @@ export default function PlayerController({
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
-  const lastVariant = useRef<'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null>(null)
+  const lastVariant = useRef<'forward' | 'backward' | 'turnLeft' | 'turnRight' | null>(null)
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -68,13 +68,13 @@ export default function PlayerController({
 
     const absX = Math.abs(inputX)
     const absZ = Math.abs(inputZ)
-    let variant: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null = null
+    let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
 
     if (absX > 0 && absZ === 0) {
-      // Strafe left/right without changing facing
-      const rightVec = new THREE.Vector3(1, 0, 0).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
-      target.position.addScaledVector(rightVec, dist * (inputX > 0 ? 1 : -1))
-      variant = inputX > 0 ? 'strafeRight' : 'strafeLeft'
+      // Turn left/right animation request, with gentle forward motion to feel like walking turn
+      variant = inputX > 0 ? 'turnRight' : 'turnLeft'
+      forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
+      target.position.addScaledVector(forward, dist * 0.5)
     } else if (absX !== 0 || absZ !== 0) {
       const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)

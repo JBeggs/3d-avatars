@@ -68,6 +68,7 @@ export default function ModelViewer({
   const [internalRequested, setInternalRequested] = useState<string | null>(null)
   const currentActionRef = useRef<string | null>(null)
   const lastMoveStateRef = useRef<'idle' | 'walk' | 'run'>('idle')
+  const actionLockRef = useRef<{ locked: boolean; type?: 'oneshot' | 'block' }>({ locked: false })
 
   // Report available animation names up to parent once
   useEffect(() => {
@@ -109,8 +110,10 @@ export default function ModelViewer({
     // console.log('[ANIM] switched ->', target)
   }, [requestedAnimation, internalRequested, actions, mixer])
 
-  function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null) {
+  function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
     if (!actions) return
+    // Do not interrupt active action clips
+    if (actionLockRef.current.locked) return
     // Track last state but don't short-circuit on it; variant may change key within same state
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
@@ -125,13 +128,13 @@ export default function ModelViewer({
     if (state === 'idle') key = findByPatterns([/\bidle\b/i])
     else if (state === 'walk') {
       if (variant === 'backward') key = findByPatterns([/walking\s*back/i, /backwards/i, /run\s*back/i])
-      else if (variant === 'strafeLeft') key = findByPatterns([/\bstrafe\b.*left/i, /\bstrafing\b/i])
-      else if (variant === 'strafeRight') key = findByPatterns([/\bstrafe\b.*right/i, /\bstrafing\b/i])
-      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i, /\bstrafe\b/i])
+      else if (variant === 'turnLeft') key = findByPatterns([/(^|\b)left\s*turn(\b|$)/i, /turn.*left/i, /left\s*turn.*2/i])
+      else if (variant === 'turnRight') key = findByPatterns([/(^|\b)right\s*turn(\b|$)/i, /turn.*right/i, /right\s*turn.*2/i])
+      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i])
     } else if (state === 'run') {
       if (variant === 'backward') key = findByPatterns([/run\s*back/i, /walking\s*back/i, /backwards/i])
       if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/run\s*forward/i])
-      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i, /\bstrafe\b/i])
+      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i])
     }
     if (!key) return
     if (currentActionRef.current === key) return
@@ -146,6 +149,7 @@ export default function ModelViewer({
 
   function playOneShotAction(nameHints: string[]) {
     if (!actions || !mixer) return
+    if (actionLockRef.current.locked) return
     const keys = Object.keys(actions)
     const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
     const key = nameHints.map(find).find(Boolean)
@@ -158,7 +162,9 @@ export default function ModelViewer({
     action.setLoop(THREE.LoopOnce, 1)
     action.clampWhenFinished = true
     action.fadeIn(0.05).play()
+    actionLockRef.current = { locked: true, type: 'oneshot' }
     const handler = () => {
+      actionLockRef.current = { locked: false }
       setMoveAnimation(lastMoveStateRef.current)
       action.getMixer().removeEventListener('finished', handler)
     }
@@ -167,6 +173,7 @@ export default function ModelViewer({
 
   function playLoopingAction(nameHints: string[]) {
     if (!actions || !mixer) return
+    if (actionLockRef.current.locked) return
     const keys = Object.keys(actions)
     const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
     const key = nameHints.map(find).find(Boolean)
@@ -179,6 +186,15 @@ export default function ModelViewer({
     action.clampWhenFinished = false
     action.fadeIn(0.05).play()
     currentActionRef.current = key
+    actionLockRef.current = { locked: true, type: 'block' }
+  }
+
+  function endLoopingAction() {
+    if (!mixer) return
+    if (actionLockRef.current.type !== 'block') return
+    mixer.stopAllAction()
+    actionLockRef.current = { locked: false }
+    setMoveAnimation(lastMoveStateRef.current)
   }
 
   // Deep diagnostic logging without mutating the scene
@@ -303,7 +319,7 @@ export default function ModelViewer({
           if (action === 'kick') playOneShotAction(['kick', 'mma_kick'])
           if (action === 'punch') playOneShotAction(['punch', 'boxing', 'melee', 'strike', 'attack'])
           if (action === 'block_start') playLoopingAction(['block', 'guard', 'defend', 'shield'])
-          if (action === 'block_end') setMoveAnimation(lastMoveStateRef.current)
+          if (action === 'block_end') endLoopingAction()
         }}
       />
       {/* Third person camera that follows the model */}
