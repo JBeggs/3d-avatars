@@ -1,4 +1,4 @@
-import { Suspense, useState, useRef } from 'react'
+import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { 
   OrbitControls, 
@@ -25,9 +25,16 @@ import type { EnvironmentPreset } from './config'
 
 // Available models
 const MODELS = [
-  { name: 'Crash New', path: '/crash_new-safe-medium.gltf', size: '1.6MB' },
-  { name: 'Dr Robotnik', path: '/dr-safe-medium.gltf', size: '8.5MB' },
-  { name: 'Gerald', path: '/gerald-safe-low.gltf', size: '50MB' }
+  { name: 'Angry Birds Red', path: '/models/angry-birds-red/angry-birds-red.gltf', size: '-' },
+  { name: 'First Order Trooper', path: '/models/first-order-trooper/first-order-trooper.gltf', size: '-' },
+  { name: 'Fortnite Harley Quinn', path: '/models/fortnite-harley-quinn/fortnite-harley-quinn.gltf', size: '-' },
+  { name: 'Geralt', path: '/models/geralt/geralt.gltf', size: '-' },
+  { name: 'Hector Rivera', path: '/models/hector-rivera/hector-rivera.gltf', size: '-' },
+  { name: 'Jack-Jack', path: '/models/jack-jack/jack-jack.gltf', size: '-' },
+  { name: 'Lara Croft', path: '/models/lara-croft/lara-croft.gltf', size: '-' },
+  { name: 'MK11 Reptile', path: '/models/mk11-reptile/mk11-reptile.gltf', size: '-' },
+  { name: 'Spongebob', path: '/models/spongebob/spongebob.gltf', size: '-' },
+  { name: 'Zombie', path: '/models/zombie/zombie.gltf', size: '-' }
 ]
 
 function App() {
@@ -47,7 +54,7 @@ function App() {
   const [showPerformance, setShowPerformance] = useState(DEFAULTS.rendering.showPerformance)
   const [showModelInfo, setShowModelInfo] = useState(DEFAULTS.rendering.showModelInfo)
   const [autoRotate, setAutoRotate] = useState(DEFAULTS.rendering.autoRotate)
-  const [cameraDistance, setCameraDistance] = useState(8)
+  
 
   return (
     <div className="app">
@@ -84,7 +91,7 @@ function App() {
             castShadow={enableShadows}
             shadow-mapSize={2048}
           />
-          <hemisphereLight skyColor={0xffffff} groundColor={0x444444} intensity={0.4} />
+          <hemisphereLight color={0xffffff} groundColor={0x444444} intensity={0.4} />
           
           <ErrorBoundary>
             <Suspense fallback={
