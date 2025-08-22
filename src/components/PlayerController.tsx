@@ -43,36 +43,22 @@ export default function PlayerController({
     const speed = moveSpeed * (isRun ? runMultiplier : 1)
     const dist = speed * dt
 
-    // Build input vector from WASD
-    let inputX = 0
-    let inputZ = 0
-    if (keys.current['KeyA']) inputX -= 1
-    if (keys.current['KeyD']) inputX += 1
-    if (keys.current['KeyW'] || keys.current['ArrowUp']) inputZ -= 1
-    if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
+    // Rotation with A/D or ArrowLeft/ArrowRight
+    const rotateLeft = !!keys.current['KeyA'] || !!keys.current['ArrowLeft']
+    const rotateRight = !!keys.current['KeyD'] || !!keys.current['ArrowRight']
+    if (rotateLeft) target.rotation.y += turnSpeed * dt
+    if (rotateRight) target.rotation.y -= turnSpeed * dt
 
-    const moving = inputX !== 0 || inputZ !== 0
-
-    if (moving) {
-      // Desired direction in world XZ plane
-      const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
-      // Compute desired yaw (face movement direction)
-      const desiredYaw = Math.atan2(dir.x, dir.z) // radians
-      // Smoothly rotate toward desired yaw
-      const currentYaw = target.rotation.y
-      let delta = desiredYaw - currentYaw
-      // Wrap to [-PI, PI]
-      delta = (delta + Math.PI) % (Math.PI * 2) - Math.PI
-      const maxStep = turnSpeed * dt
-      const step = THREE.MathUtils.clamp(delta, -maxStep, maxStep)
-      target.rotation.y = currentYaw + step
-
-      // Move forward in facing direction
+    // Move forward/back with W/S (or arrows) relative to facing
+    const forwardPressed = !!keys.current['KeyW'] || !!keys.current['ArrowUp']
+    const backwardPressed = !!keys.current['KeyS'] || !!keys.current['ArrowDown']
+    const moveDir = (forwardPressed ? 1 : 0) + (backwardPressed ? -1 : 0)
+    if (moveDir !== 0) {
       forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
-      target.position.addScaledVector(forward, dist)
+      target.position.addScaledVector(forward, dist * moveDir)
     }
 
-    // Emit movement state changes
+    const moving = moveDir !== 0
     const newState: 'idle' | 'walk' | 'run' = moving ? (isRun ? 'run' : 'walk') : 'idle'
     if (newState !== lastState.current) {
       lastState.current = newState
