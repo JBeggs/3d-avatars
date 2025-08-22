@@ -68,7 +68,7 @@ export default function ModelViewer({
   const [internalRequested, setInternalRequested] = useState<string | null>(null)
   const currentActionRef = useRef<string | null>(null)
   const lastMoveStateRef = useRef<'idle' | 'walk' | 'run'>('idle')
-  const actionLockRef = useRef<{ locked: boolean; type?: 'oneshot' | 'block' }>({ locked: false })
+  const actionLockRef = useRef<{ locked: boolean; type?: 'oneshot' | 'block' | 'turn' }>({ locked: false })
 
   // Report available animation names up to parent once
   useEffect(() => {
@@ -128,8 +128,8 @@ export default function ModelViewer({
     if (state === 'idle') key = findByPatterns([/\bidle\b/i])
     else if (state === 'walk') {
       if (variant === 'backward') key = findByPatterns([/walking\s*back/i, /backwards/i, /run\s*back/i])
-      else if (variant === 'turnLeft') key = findByPatterns([/(^|\b)left\s*turn(\b|$)/i, /turn.*left/i, /left\s*turn.*2/i])
-      else if (variant === 'turnRight') key = findByPatterns([/(^|\b)right\s*turn(\b|$)/i, /turn.*right/i, /right\s*turn.*2/i])
+      else if (variant === 'turnLeft') key = findByPatterns([/left\s*turn.*3/i, /turn.*left.*3/i, /left\s*turn.*2/i, /turn.*left.*2/i, /(^|\b)left\s*turn(\b|$)/i, /turn.*left/i])
+      else if (variant === 'turnRight') key = findByPatterns([/right\s*turn.*3/i, /turn.*right.*3/i, /right\s*turn.*2/i, /turn.*right.*2/i, /(^|\b)right\s*turn(\b|$)/i, /turn.*right/i])
       key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i])
     } else if (state === 'run') {
       if (variant === 'backward') key = findByPatterns([/run\s*back/i, /walking\s*back/i, /backwards/i])
@@ -138,10 +138,32 @@ export default function ModelViewer({
     }
     if (!key) return
     if (currentActionRef.current === key) return
+    // If this is a turn clip, play once then start walking forward
+    const isTurnClip = /turn\s*(left|right)/i.test(key)
+    if (isTurnClip) {
+      mixer.stopAllAction()
+      const act = actions[key]
+      if (!act) return
+      actionLockRef.current = { locked: true, type: 'turn' }
+      act.reset()
+      act.setLoop(THREE.LoopOnce, 1)
+      act.clampWhenFinished = true
+      act.fadeIn(0.05).play()
+      const handler = () => {
+        actionLockRef.current = { locked: false }
+        currentActionRef.current = null
+        actions[key]?.stop()
+        setMoveAnimation('walk', 'forward')
+        act.getMixer().removeEventListener('finished', handler)
+      }
+      act.getMixer().addEventListener('finished', handler)
+      currentActionRef.current = key
+      return
+    }
+    // Default: blend to state clip
     mixer.stopAllAction()
     actions[key]?.reset().fadeIn(0.15).play()
     currentActionRef.current = key
-    // Optionally tweak speed for run
     if (state === 'run') actions[key]?.setEffectiveTimeScale(1.2)
     if (state === 'walk') actions[key]?.setEffectiveTimeScale(1.0)
     if (state === 'idle') actions[key]?.setEffectiveTimeScale(1.0)
