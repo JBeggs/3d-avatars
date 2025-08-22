@@ -138,6 +138,7 @@ export default function ModelViewer({
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
+    const prefer = (list: string[]) => list.map(s => find(s)).find(Boolean)
     let key: string | undefined
     if (state === 'idle') key = prefer(['idle'])
     else if (state === 'walk') {
