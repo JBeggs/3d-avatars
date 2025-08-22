@@ -131,8 +131,8 @@ export default function ModelViewer({
 
   function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
     if (!actions) return
-    if (lastMoveStateRef.current === state) return
-    lastMoveStateRef.current = state
+    // Track last state but don't short-circuit on it; variant may change key within same state
+    if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
     let key: string | undefined
@@ -144,6 +144,7 @@ export default function ModelViewer({
       key = key || find('walk') || find('running') || find('moving')
     } else if (state === 'run') {
       if (variant === 'backward') key = find('run back') || find('walking backwards')
+      if (!key && (variant === 'forward' || !variant)) key = find('run forward')
       key = key || find('running') || find('run') || find('walk')
     }
     if (!key) return
