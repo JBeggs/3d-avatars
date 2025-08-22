@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-type Key = 'KeyW' | 'KeyA' | 'KeyS' | 'KeyD' | 'ArrowUp' | 'ArrowLeft' | 'ArrowRight' | 'ArrowDown' | 'Space' | 'ShiftLeft'
-
 interface PlayerControllerProps {
   targetRef: React.RefObject<THREE.Object3D>
   moveSpeed?: number
@@ -25,7 +23,6 @@ export default function PlayerController({
 }: PlayerControllerProps) {
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
-  const right = new THREE.Vector3(1, 0, 0)
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
   const lastVariant = useRef<'forward' | 'backward' | 'strafeLeft' | 'strafeRight' | null>(null)
 
@@ -34,8 +31,8 @@ export default function PlayerController({
       keys.current[e.code] = true
       if (!e.repeat) {
         if (e.code === 'Space') onAction?.('jump')
-        if (e.code === 'KeyI') onAction?.('kick')
-        if (e.code === 'KeyO' || e.code === 'KeyP') onAction?.('punch')
+        if (e.code === 'KeyI' || e.code === 'KeyO' || e.code === 'KeyP') onAction?.('punch')
+        if (e.code === 'KeyK' || e.code === 'KeyL') onAction?.('kick')
         if (e.code === 'KeyB') onAction?.('block_start')
       }
     }
