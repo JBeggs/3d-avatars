@@ -152,6 +152,27 @@ export default function ModelViewer({
     if (state === 'idle') actions[key]?.setEffectiveTimeScale(1.0)
   }
 
+  function playOneShotAction(nameHints: string[]) {
+    if (!actions || !mixer) return
+    const keys = Object.keys(actions)
+    const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
+    const key = nameHints.map(find).find(Boolean)
+    if (!key) return
+    // Fade out current move and play one-shot
+    mixer.stopAllAction()
+    const action = actions[key]
+    if (!action) return
+    action.reset()
+    action.setLoop(THREE.LoopOnce, 1)
+    action.clampWhenFinished = true
+    action.fadeIn(0.05).play()
+    const handler = () => {
+      setMoveAnimation(lastMoveStateRef.current)
+      action.getMixer().removeEventListener('finished', handler)
+    }
+    action.getMixer().addEventListener('finished', handler)
+  }
+
   // Deep diagnostic logging without mutating the scene
   useEffect(() => {
     if (!scene) return
@@ -267,6 +288,11 @@ export default function ModelViewer({
         targetRef={meshRef as any}
         onMoveStateChange={(state) => {
           setMoveAnimation(state)
+        }}
+        onAction={(action) => {
+          if (action === 'jump') playOneShotAction(['jump'])
+          if (action === 'kick') playOneShotAction(['kick', 'mma_kick'])
+          if (action === 'punch') playOneShotAction(['punch', 'boxing', 'melee', 'strike'])
         }}
       />
       {/* Third person camera that follows the model */}

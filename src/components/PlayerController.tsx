@@ -10,6 +10,7 @@ interface PlayerControllerProps {
   runMultiplier?: number
   turnSpeed?: number
   onMoveStateChange?: (state: 'idle' | 'walk' | 'run') => void
+  onAction?: (action: 'jump' | 'kick' | 'punch') => void
 }
 
 export default function PlayerController({
@@ -17,7 +18,8 @@ export default function PlayerController({
   moveSpeed = 2,
   runMultiplier = 2,
   turnSpeed = 3,
-  onMoveStateChange
+  onMoveStateChange,
+  onAction
 }: PlayerControllerProps) {
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
@@ -25,7 +27,14 @@ export default function PlayerController({
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
 
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { keys.current[e.code] = true }
+    const down = (e: KeyboardEvent) => {
+      keys.current[e.code] = true
+      if (!e.repeat) {
+        if (e.code === 'Space') onAction?.('jump')
+        if (e.code === 'KeyI') onAction?.('kick')
+        if (e.code === 'KeyO' || e.code === 'KeyP') onAction?.('punch')
+      }
+    }
     const up = (e: KeyboardEvent) => { keys.current[e.code] = false }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
