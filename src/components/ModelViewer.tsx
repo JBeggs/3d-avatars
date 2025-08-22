@@ -60,7 +60,8 @@ export default function ModelViewer({
   // Load GLTF properly - hooks must be at top level
   const { scene, animations, materials } = useGLTF(actualPath)
   
-  console.log(`[MODEL] loaded=${actualPath} children=${scene?.children?.length || 0}`)
+  // Trim noisy logs
+  // console.log(`[MODEL] loaded=${actualPath} children=${scene?.children?.length || 0}`)
 
   // Setup animation controls
   const { actions, mixer, clips } = useAnimations(animations, scene)
@@ -74,7 +75,7 @@ export default function ModelViewer({
     const listFromClips = (clips || []).map((c) => c?.name).filter(Boolean) as string[]
     const listFromActions = actions ? Object.keys(actions) : []
     const list = (listFromActions.length ? listFromActions : listFromClips)
-    console.log('[ANIM] available', list)
+    // console.log('[ANIM] available', list)
     onAnimationsLoaded(list)
   }, [clips, actions, onAnimationsLoaded])
   // Start with "Boxing" by default if available, otherwise Idle, otherwise first clip
@@ -84,10 +85,12 @@ export default function ModelViewer({
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
     const startKey = find('boxing') || find('idle') || keys[0]
     if (startKey) {
+      mixer.stopAllAction()
       actions[startKey]?.reset().fadeIn(0.2).play()
       currentActionRef.current = startKey
+      lastMoveStateRef.current = 'idle'
     }
-  }, [actions])
+  }, [actions, mixer])
 
   // Keyboard → set internal requested animation (W/Shift+W)
   useEffect(() => {
@@ -126,7 +129,7 @@ export default function ModelViewer({
     keys.forEach((k) => actions[k]?.reset().setEffectiveWeight(k === target ? 1 : 0))
     actions[target]?.setEffectiveTimeScale(1).fadeIn(0.15).play()
     currentActionRef.current = target
-    console.log('[ANIM] switched ->', target)
+    // console.log('[ANIM] switched ->', target)
   }, [requestedAnimation, internalRequested, actions, mixer])
 
   function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
@@ -136,16 +139,16 @@ export default function ModelViewer({
     const keys = Object.keys(actions)
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
     let key: string | undefined
-    if (state === 'idle') key = find('idle')
+    if (state === 'idle') key = prefer(['idle'])
     else if (state === 'walk') {
-      if (variant === 'backward') key = find('walk back') || find('walking backwards') || find('run back')
-      else if (variant === 'turnLeft') key = find('left turn') || find('turn left')
-      else if (variant === 'turnRight') key = find('right turn') || find('turn right')
-      key = key || find('walk') || find('running') || find('moving')
+      if (variant === 'backward') key = prefer(['walking backwards','walk back','run back'])
+      else if (variant === 'turnLeft') key = prefer(['left turn','turn left'])
+      else if (variant === 'turnRight') key = prefer(['right turn','turn right'])
+      key = key || prefer(['catwalk idle to walk highknees','catwalk idle to walk crossed','walk','moving'])
     } else if (state === 'run') {
-      if (variant === 'backward') key = find('run back') || find('walking backwards')
-      if (!key && (variant === 'forward' || !variant)) key = find('run forward')
-      key = key || find('running') || find('run') || find('walk')
+      if (variant === 'backward') key = prefer(['run back','walking backwards'])
+      if (!key && (variant === 'forward' || !variant)) key = prefer(['run forward'])
+      key = key || prefer(['running','run','walk'])
     }
     if (!key) return
     if (currentActionRef.current === key) return

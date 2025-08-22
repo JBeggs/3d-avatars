@@ -69,9 +69,14 @@ export default function PlayerController({
     if (keys.current['KeyW'] || keys.current['ArrowUp']) inputZ -= 1
     if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
 
-    const moving = inputX !== 0 || inputZ !== 0
+    const absX = Math.abs(inputX)
+    const absZ = Math.abs(inputZ)
+    const pureTurn = absX > 0 && absZ === 0
     let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
-    if (moving) {
+    if (pureTurn) {
+      target.rotation.y += (inputX < 0 ? 1 : -1) * turnSpeed * dt
+      variant = inputX < 0 ? 'turnLeft' : 'turnRight'
+    } else if (absX !== 0 || absZ !== 0) {
       const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)
       const currentYaw = target.rotation.y
@@ -87,11 +92,10 @@ export default function PlayerController({
       // Determine forward/backward by input Z
       if (inputZ < 0) variant = 'forward'
       else if (inputZ > 0) variant = 'backward'
-    } else if (inputX !== 0) {
-      variant = inputX < 0 ? 'turnLeft' : 'turnRight'
     }
 
-    const newState: 'idle' | 'walk' | 'run' = moving ? (isRun ? 'run' : 'walk') : 'idle'
+    const translating = !pureTurn && (absX !== 0 || absZ !== 0)
+    const newState: 'idle' | 'walk' | 'run' = translating ? (isRun ? 'run' : 'walk') : 'idle'
     if (newState !== lastState.current) {
       lastState.current = newState
       onMoveStateChange?.(newState)
