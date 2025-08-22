@@ -77,14 +77,15 @@ export default function ModelViewer({
     console.log('[ANIM] available', list)
     onAnimationsLoaded(list)
   }, [clips, actions, onAnimationsLoaded])
-  // Start idle by default if available
+  // Start with "Boxing" by default if available, otherwise Idle, otherwise first clip
   useEffect(() => {
     if (!actions) return
     const keys = Object.keys(actions)
-    const idleKey = keys.find(k => k.toLowerCase().includes('idle')) || keys[0]
-    if (idleKey) {
-      actions[idleKey]?.reset().fadeIn(0.2).play()
-      currentActionRef.current = idleKey
+    const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
+    const startKey = find('boxing') || find('idle') || keys[0]
+    if (startKey) {
+      actions[startKey]?.reset().fadeIn(0.2).play()
+      currentActionRef.current = startKey
     }
   }, [actions])
 
