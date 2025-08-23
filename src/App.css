@@ -801,9 +801,16 @@ input:checked + .toggle-slider:before {
 }
 
 @media (max-width: 768px) {
-  /* Keep the panel on the right but slightly narrower */
-  :root { --sidebar-width: 280px; }
-  .canvas-container { flex: none; height: 100vh; }
+  /* Hide sidebar completely on mobile */
+  .sidebar {
+    display: none;
+  }
+  
+  .canvas-container {
+    right: 0; /* Full width on mobile */
+    flex: none;
+    height: 100vh;
+  }
 }
 
 /* Error Boundary */

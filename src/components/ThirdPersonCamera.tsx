@@ -8,7 +8,7 @@ interface ThirdPersonCameraProps {
   distance?: number
   height?: number
   smooth?: number
-  offsetAngleDeg?: number
+
   lookHeight?: number
 }
 
@@ -18,7 +18,6 @@ export default function ThirdPersonCamera({
   distance = 8,
   height = 6,
   smooth = 0.1,
-  offsetAngleDeg = 20,
   lookHeight = 3
 }: ThirdPersonCameraProps) {
   const { camera } = useThree()

@@ -65,7 +65,7 @@ export default function ModelViewer({
 
   // Setup animation controls
   const { actions, mixer, clips } = useAnimations(animations, scene)
-  const [internalRequested, setInternalRequested] = useState<string | null>(null)
+
   const currentActionRef = useRef<string | null>(null)
   const lastMoveStateRef = useRef<'idle' | 'walk' | 'run'>('idle')
   const actionLockRef = useRef<{ locked: boolean; type?: 'oneshot' | 'block' | 'turn' }>({ locked: false })
@@ -98,7 +98,7 @@ export default function ModelViewer({
   // Respond to explicit or internal animation requests
   useEffect(() => {
     if (!actions || !mixer) return
-    const target = requestedAnimation ?? internalRequested
+    const target = requestedAnimation
     if (!target) return
     const keys = Object.keys(actions)
     if (!keys.includes(target)) return
@@ -108,7 +108,7 @@ export default function ModelViewer({
     actions[target]?.setEffectiveTimeScale(1).fadeIn(0.15).play()
     currentActionRef.current = target
     // console.log('[ANIM] switched ->', target)
-  }, [requestedAnimation, internalRequested, actions, mixer])
+  }, [requestedAnimation, actions, mixer])
 
   function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
     if (!actions) return

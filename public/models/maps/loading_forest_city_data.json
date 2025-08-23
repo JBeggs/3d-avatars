@@ -1,0 +1,125 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "type": "LoadingMap",
+    "generator": "procedural-map-generator",
+    "created": "2025-08-23T05:09:36.220Z"
+  },
+  "ground": {
+    "size": 2000,
+    "resolution": 256,
+    "material": {
+      "color": 6719578,
+      "roughness": 1
+    }
+  },
+  "trees": {
+    "count": 900,
+    "trunk": {
+      "material": {
+        "color": 6966314,
+        "roughness": 1
+      }
+    },
+    "leaves": {
+      "material": {
+        "color": 3112242,
+        "roughness": 0.8
+      }
+    }
+  },
+  "rocks": {
+    "count": 400,
+    "material": {
+      "color": 9079434,
+      "roughness": 0.9
+    }
+  },
+  "buildings": {
+    "count": 12,
+    "materials": [
+      {
+        "color": 12370631,
+        "roughness": 0.7
+      },
+      {
+        "color": 13938572,
+        "roughness": 0.7
+      },
+      {
+        "color": 11061664,
+        "roughness": 0.7
+      }
+    ],
+    "roofMaterials": [
+      {
+        "color": 3355443,
+        "roughness": 0.9
+      },
+      {
+        "color": 9127187,
+        "roughness": 0.9
+      },
+      {
+        "color": 3100463,
+        "roughness": 0.9
+      }
+    ]
+  },
+  "water": {
+    "radius": 35,
+    "material": {
+      "color": 4886754,
+      "metalness": 0.1,
+      "roughness": 0.1
+    }
+  },
+  "vegetation": {
+    "bushes": {
+      "count": 200,
+      "material": {
+        "color": 2263842,
+        "roughness": 0.9
+      }
+    },
+    "flowers": {
+      "count": 150,
+      "material": {
+        "color": 16738740,
+        "roughness": 0.8
+      }
+    },
+    "pines": {
+      "count": 100,
+      "material": {
+        "color": 3112242,
+        "roughness": 0.8
+      }
+    }
+  },
+  "infrastructure": {
+    "road": {
+      "innerRadius": 100,
+      "outerRadius": 115,
+      "material": {
+        "color": 3815994,
+        "roughness": 1
+      }
+    },
+    "paths": {
+      "width": 8,
+      "length": 60,
+      "material": {
+        "color": 9139029,
+        "roughness": 0.8
+      }
+    },
+    "lampPosts": {
+      "count": 16,
+      "material": {
+        "color": 3355443,
+        "roughness": 0.8
+      }
+    }
+  }
+}

@@ -17,6 +17,8 @@ import ModelAnalyzer from './components/ModelAnalyzer'
 import PerformanceMonitor, { PerformanceCollector } from './components/PerformanceMonitor'
 import OptimizationControls from './components/OptimizationControls'
 import ErrorBoundary from './components/ErrorBoundary'
+import LoadingMap from './components/LoadingMap'
+import ViewControls from './components/ViewControls'
 // Using a fixed sidebar again; removed draggable panel
 
 import './App.css'
@@ -95,6 +97,8 @@ function App() {
                 </div>
               </Html>
             }>
+              <LoadingMap scale={25} />
+              
               <ModelViewer 
                 modelPath={currentModel.path}
                 wireframe={showWireframe}
@@ -116,14 +120,29 @@ function App() {
             enablePan={true}
             enableZoom={true}
             enableRotate={true}
+            enableDamping={true}
+            dampingFactor={0.1}
+            touches={{
+              ONE: 2, // ROTATE
+              TWO: 0  // DOLLY (zoom)
+            }}
             minDistance={1}
-            maxDistance={50}
+            maxDistance={200}
           />
           
           <EffectComposer>
             <SMAA />
           </EffectComposer>
         </Canvas>
+        
+        {/* Mobile and Desktop View Controls - outside Canvas */}
+        <ViewControls 
+          showZoomControls={true}
+          showMobileControls={true}
+          minDistance={1}
+          maxDistance={200}
+          zoomStep={5}
+        />
         
         <Loader />
       </div>
