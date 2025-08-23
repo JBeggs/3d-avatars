@@ -58,7 +58,9 @@ export default function PlayerController({
     const target = targetRef.current
     if (!target) return
 
-    const isRun = !!keys.current['ShiftLeft']
+    // Keyboard Shift or mobile flag triggers run
+    const mobileRun = (target as any)?.userData?.mobileRun === true
+    const isRun = !!keys.current['ShiftLeft'] || mobileRun
     const speed = moveSpeed * (isRun ? runMultiplier : 1)
     const dist = speed * dt
 

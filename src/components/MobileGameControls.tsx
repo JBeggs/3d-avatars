@@ -84,7 +84,11 @@ export default function MobileGameControls({
             tgt.rotation.y = currentYaw + step
             const forwardDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, tgt.rotation.y, 0))
             tgt.position.addScaledVector(forwardDir, dist)
-            tgt.userData?.setMoveState?.('walk')
+            // Determine run when joystick pushed to edge
+            const mag = Math.min(1, Math.sqrt(inputX*inputX + inputZ*inputZ))
+            const isRun = mag > 0.95
+            tgt.userData = { ...(tgt.userData||{}), mobileRun: isRun }
+            tgt.userData?.setMoveState?.(isRun ? 'run' : 'walk')
             // With inverted Z: inputZ > 0 corresponds to joystick up → forward
             if (inputZ > 0) tgt.userData?.setMoveVariant?.('forward')
             else tgt.userData?.setMoveVariant?.('backward')

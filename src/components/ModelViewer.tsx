@@ -138,8 +138,7 @@ export default function ModelViewer({
 
   function setMoveAnimation(state: 'idle' | 'walk' | 'run', variant?: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) {
     if (!actions) return
-    // Do not interrupt active action clips
-    if (actionLockRef.current.locked) return
+    // Allow interruption of any currently playing action
     // Track last state but don't short-circuit on it; variant may change key within same state
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
@@ -170,7 +169,8 @@ export default function ModelViewer({
       key = key || findByPatterns([/locomotion/i, /moving/i, /\bwalk\b/i])
     } else if (state === 'run') {
       if (variant === 'backward') key = findByPatterns([/\brun(?:ning)?\s*back\b/i, /\bbackward(?:s)?\b/i])
-      if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /run\s*forward/i])
+      // Fallback to generic running if a backward-specific clip isn't available
+      if (!key) key = findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /run\s*forward/i, /sprint/i])
       // Avoid falling back to walk for run; prefer staying on running family
     }
     if (!key) return
@@ -186,7 +186,6 @@ export default function ModelViewer({
 
   function playOneShotAction(nameHints: string[]) {
     if (!actions || !mixer) return
-    if (actionLockRef.current.locked) return
     const keys = Object.keys(actions)
     const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
     const key = nameHints.map(find).find(Boolean)
@@ -199,7 +198,7 @@ export default function ModelViewer({
     action.setLoop(THREE.LoopOnce, 1)
     action.clampWhenFinished = true
     action.fadeIn(0.05).play()
-    actionLockRef.current = { locked: true, type: 'oneshot' }
+    actionLockRef.current = { locked: false }
     const handler = () => {
       actionLockRef.current = { locked: false }
       setMoveAnimation(lastMoveStateRef.current)
@@ -210,7 +209,6 @@ export default function ModelViewer({
 
   function playLoopingAction(nameHints: string[]) {
     if (!actions || !mixer) return
-    if (actionLockRef.current.locked) return
     const keys = Object.keys(actions)
     const find = (hint: string) => keys.find(k => k.toLowerCase().includes(hint))
     const key = nameHints.map(find).find(Boolean)
@@ -223,12 +221,11 @@ export default function ModelViewer({
     action.clampWhenFinished = false
     action.fadeIn(0.05).play()
     currentActionRef.current = key
-    actionLockRef.current = { locked: true, type: 'block' }
+    actionLockRef.current = { locked: false }
   }
 
   function endLoopingAction() {
     if (!mixer) return
-    if (actionLockRef.current.type !== 'block') return
     mixer.stopAllAction()
     actionLockRef.current = { locked: false }
     setMoveAnimation(lastMoveStateRef.current)
@@ -251,7 +248,7 @@ export default function ModelViewer({
     action.setLoop(THREE.LoopOnce, 1)
     action.clampWhenFinished = true
     action.fadeIn(0.05).play()
-    actionLockRef.current = { locked: true, type: 'oneshot' }
+    actionLockRef.current = { locked: false }
     const handler = () => {
       // On finish, apply root motion delta to parent and reset child local
       try {
