@@ -5,7 +5,6 @@ import { Canvas } from '@react-three/fiber'
 import { 
   OrbitControls, 
   Environment, 
-  ContactShadows,
   Stats,
   Loader,
   Html
@@ -70,11 +69,12 @@ function App() {
       <div className="canvas-container">
         <Canvas
           shadows={enableShadows}
-          camera={{ position: [5, 5, 5], fov: 75 }}
+          camera={{ position: [5, 5, 5], fov: 75, near: 0.1, far: 10000 }}
           gl={{ 
             antialias: true,
             alpha: true,
-            powerPreference: 'high-performance'
+            powerPreference: 'high-performance',
+            logarithmicDepthBuffer: true
           }}
           dpr={[1, 2]}
           performance={{ min: 0.5 }}
@@ -93,7 +93,7 @@ function App() {
           
           {/* Diagnostic lighting */}
           {online && (
-            <Environment preset={environmentPreset} background blur={0.5} />
+            <Environment preset={environmentPreset} blur={0.5} />
           )}
           <ambientLight intensity={0.5} />
           <directionalLight
@@ -130,7 +130,8 @@ function App() {
             </Suspense>
           </ErrorBoundary>
           
-          {enableShadows && <ContactShadows opacity={0.4} scale={10} blur={1} far={10} resolution={256} color="#000000" />}
+          {/* Temporarily disable contact shadows to avoid dark overlay when zooming far out */}
+          {/* {enableShadows && <ContactShadows opacity={0.4} scale={10} blur={1} far={10} resolution={256} color="#000000" />} */}
           
           <OrbitControls 
             makeDefault
@@ -287,9 +288,7 @@ function App() {
         
         <OptimizationControls 
           modelPath={currentModel.path}
-          onOptimized={(optimizedPath) => {
-            console.log('Model optimized:', optimizedPath)
-          }}
+          onOptimized={() => {}}
         />
       </div>
     </div>

@@ -245,8 +245,13 @@ export default function MobileGameControls({
           zIndex: 2147483647,
           touchAction: 'none',
           userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+          WebkitTapHighlightColor: 'transparent',
+          outline: 'none',
           pointerEvents: 'auto'
         }}
+        tabIndex={-1}
         onTouchStart={handleJoystickStart}
         onTouchMove={handleJoystickMove}
         onTouchEnd={(e) => handleJoystickEnd(e)}
@@ -304,6 +309,10 @@ export default function MobileGameControls({
           zIndex: 2147483647,
           touchAction: 'none',
           userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+          WebkitTapHighlightColor: 'transparent',
+          outline: 'none',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -312,6 +321,7 @@ export default function MobileGameControls({
           textAlign: 'center',
           pointerEvents: 'auto'
         }}
+        tabIndex={-1}
         onTouchStart={handleLookStart}
         onTouchMove={handleLookMove}
         onTouchEnd={(e) => handleLookEnd(e)}
@@ -338,6 +348,10 @@ export default function MobileGameControls({
           zIndex: 2147483647,
           touchAction: 'none',
           userSelect: 'none',
+          WebkitUserSelect: 'none',
+          WebkitTouchCallout: 'none',
+          WebkitTapHighlightColor: 'transparent',
+          outline: 'none',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -348,6 +362,7 @@ export default function MobileGameControls({
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
           pointerEvents: 'auto'
         }}
+        tabIndex={-1}
         onTouchStart={(e) => { e.preventDefault(); onAction?.() }}
         onMouseDown={(e) => { e.preventDefault(); onAction?.() }}
       >
