@@ -15,6 +15,7 @@ interface ModelViewerProps {
   requestedAnimation?: string | null
   onTargetReady?: (ref: React.RefObject<THREE.Group>) => void
   enableThirdPersonCamera?: boolean
+  onSuggestedTarget?: (target: THREE.Vector3) => void
 }
 
 export default function ModelViewer({ 
@@ -25,7 +26,8 @@ export default function ModelViewer({
   onAnimationsLoaded,
   requestedAnimation,
   onTargetReady,
-  enableThirdPersonCamera = true
+  enableThirdPersonCamera = true,
+  onSuggestedTarget
 }: ModelViewerProps) {
   const meshRef = useRef<THREE.Group>(null)
   const bounds = useBounds()
@@ -121,6 +123,17 @@ export default function ModelViewer({
     // Track last state but don't short-circuit on it; variant may change key within same state
     if (lastMoveStateRef.current !== state) lastMoveStateRef.current = state
     const keys = Object.keys(actions)
+    const findWalkForward = () => {
+      const candidates = keys.filter((k) => {
+        const n = k.toLowerCase()
+        if (!/(^|[^a-z])walk(?:ing)?([^a-z]|$)/i.test(n)) return false // true word boundary 'walk'
+        if (/(back|backward|turn|run)/i.test(n)) return false // exclude non-forward
+        if (/catwalk/i.test(n)) return false // exclude 'catwalk'
+        return true
+      })
+      // Prefer the shortest descriptive name (often just 'Walk')
+      return candidates.sort((a, b) => a.length - b.length)[0]
+    }
     const findByPatterns = (patterns: (string|RegExp)[]) => {
       for (const p of patterns) {
         const hit = keys.find(k => typeof p === 'string' ? k.toLowerCase().includes(p) : p.test(k))
@@ -131,40 +144,18 @@ export default function ModelViewer({
     let key: string | undefined
     if (state === 'idle') key = findByPatterns([/\bidle\b/i])
     else if (state === 'walk') {
-      if (variant === 'backward') key = findByPatterns([/walking\s*back/i, /backwards/i, /run\s*back/i])
-      else if (variant === 'turnLeft') key = findByPatterns([/left\s*turn.*3/i, /turn.*left.*3/i, /left\s*turn.*2/i, /turn.*left.*2/i, /(^|\b)left\s*turn(\b|$)/i, /turn.*left/i])
-      else if (variant === 'turnRight') key = findByPatterns([/right\s*turn.*3/i, /turn.*right.*3/i, /right\s*turn.*2/i, /turn.*right.*2/i, /(^|\b)right\s*turn(\b|$)/i, /turn.*right/i])
-      key = key || findByPatterns([/catwalk.*walk/i, /locomotion/i, /\bwalk\b/i, /moving/i])
+      // Always use the forward walk clip for any walk variant (forward/back/turn)
+      key = findWalkForward()
+      // Fallbacks if strict walk not found
+      key = key || findByPatterns([/locomotion/i, /moving/i, /\bwalk\b/i])
     } else if (state === 'run') {
-      if (variant === 'backward') key = findByPatterns([/run\s*back/i, /walking\s*back/i, /backwards/i])
-      if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/run\s*forward/i])
-      key = key || findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /\bwalk\b/i])
+      if (variant === 'backward') key = findByPatterns([/\brun(?:ning)?\s*back\b/i, /\bbackward(?:s)?\b/i])
+      if (!key && (variant === 'forward' || !variant)) key = findByPatterns([/\brunning\b(?!.*back)/i, /\brun\b(?!.*back)/i, /run\s*forward/i])
+      // Avoid falling back to walk for run; prefer staying on running family
     }
     if (!key) return
     if (currentActionRef.current === key) return
-    // If this is a turn clip, play once then start walking forward
-    const isTurnClip = /turn\s*(left|right)/i.test(key)
-    if (isTurnClip) {
-      mixer.stopAllAction()
-      const act = actions[key]
-      if (!act) return
-      actionLockRef.current = { locked: true, type: 'turn' }
-      act.reset()
-      act.setLoop(THREE.LoopOnce, 1)
-      act.clampWhenFinished = true
-      act.fadeIn(0.05).play()
-      const handler = () => {
-        actionLockRef.current = { locked: false }
-        currentActionRef.current = null
-        actions[key]?.stop()
-        setMoveAnimation('walk', 'forward')
-        act.getMixer().removeEventListener('finished', handler)
-      }
-      act.getMixer().addEventListener('finished', handler)
-      currentActionRef.current = key
-      return
-    }
-    // Default: blend to state clip
+    // Blend to state clip
     mixer.stopAllAction()
     actions[key]?.reset().fadeIn(0.15).play()
     currentActionRef.current = key
@@ -322,6 +313,14 @@ export default function ModelViewer({
   useEffect(() => {
     if (meshRef.current && bounds) {
       bounds.refresh(meshRef.current).fit()
+      // Suggest a controls target 100 units above model center
+      try {
+        const box = new THREE.Box3().setFromObject(meshRef.current)
+        const center = new THREE.Vector3()
+        box.getCenter(center)
+        const suggested = new THREE.Vector3(center.x, center.y + 100, center.z)
+        onSuggestedTarget?.(suggested)
+      } catch {}
     }
   }, [bounds, scene])
 
@@ -359,7 +358,7 @@ export default function ModelViewer({
         }}
         onMoveVariantChange={(variant) => setMoveAnimation(lastMoveStateRef.current, variant)}
         onAction={(action) => {
-          if (action === 'jump') playOneShotAction(['jump'])
+          if (action === 'jump') playOneShotAction(['standing jump', 'stand jump', 'idle jump', 'jump in place', 'vertical jump', 'jump'])
           if (action === 'kick') playOneShotAction(['kick', 'mma_kick'])
           if (action === 'punch') playOneShotAction(['punch', 'boxing', 'melee', 'strike', 'attack'])
           if (action === 'block_start') playLoopingAction(['block', 'guard', 'defend', 'shield'])

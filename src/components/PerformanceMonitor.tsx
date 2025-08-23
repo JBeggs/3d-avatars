@@ -9,12 +9,26 @@ interface PerformanceMetrics {
   triangles: number
   geometries: number
   textures: number
+  // Extended runtime/system info
+  heapTotalMB?: number
+  heapLimitMB?: number
+  heapUsedPct?: number
+  deviceMemoryGB?: number
+  hardwareThreads?: number
+  dpr?: number
+  canvasW?: number
+  canvasH?: number
+  glVersion?: string
+  gpuVendor?: string
+  gpuRenderer?: string
 }
 
 // This component goes inside the Canvas to collect metrics
 export function PerformanceCollector({ onMetricsUpdate }: { onMetricsUpdate: (metrics: PerformanceMetrics) => void }) {
   const frameCount = useRef(0)
   const lastTime = useRef(performance.now())
+  const metaCollected = useRef(false)
+  const cachedMeta = useRef<{ dpr?: number; canvasW?: number; canvasH?: number; glVersion?: string; gpuVendor?: string; gpuRenderer?: string; deviceMemoryGB?: number; hardwareThreads?: number; heapTotalMB?: number; heapLimitMB?: number; heapUsedPct?: number }>({})
   
   useFrame((state) => {
     frameCount.current++
@@ -26,6 +40,35 @@ export function PerformanceCollector({ onMetricsUpdate }: { onMetricsUpdate: (me
       const fps = Math.round(1000 / (deltaTime / 30))
       const frameTime = deltaTime / 30
       
+      // One-time metadata collection
+      if (!metaCollected.current) {
+        try {
+          const gl = state.gl.getContext()
+          const dpr = state.gl.getPixelRatio?.() ?? (typeof window !== 'undefined' ? window.devicePixelRatio : 1)
+          const { width, height } = state.size
+          let glVersion: string | undefined
+          let gpuVendor: string | undefined
+          let gpuRenderer: string | undefined
+          try {
+            glVersion = gl?.getParameter?.(gl.VERSION) || undefined
+            const ext = gl?.getExtension?.('WEBGL_debug_renderer_info')
+            if (ext) {
+              gpuVendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)
+              gpuRenderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+            }
+          } catch {}
+          const deviceMemoryGB = (navigator as any).deviceMemory ? Number((navigator as any).deviceMemory) : undefined
+          const hardwareThreads = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : undefined
+          const memAny = (performance as any).memory
+          const heapTotalMB = memAny ? Math.round(memAny.totalJSHeapSize / (1024 * 1024)) : undefined
+          const heapLimitMB = memAny ? Math.round(memAny.jsHeapSizeLimit / (1024 * 1024)) : undefined
+          const heapUsedMB = memAny ? Math.round(memAny.usedJSHeapSize / (1024 * 1024)) : undefined
+          const heapUsedPct = memAny && heapLimitMB ? Math.round((memAny.usedJSHeapSize / memAny.jsHeapSizeLimit) * 100) : undefined
+          cachedMeta.current = { dpr, canvasW: width, canvasH: height, glVersion, gpuVendor, gpuRenderer, deviceMemoryGB, hardwareThreads, heapTotalMB, heapLimitMB, heapUsedPct }
+        } catch {}
+        metaCollected.current = true
+      }
+
       // Get Three.js renderer info
       const renderer = state.gl
       const info = renderer.info
@@ -37,7 +80,8 @@ export function PerformanceCollector({ onMetricsUpdate }: { onMetricsUpdate: (me
         drawCalls: info.render.calls,
         triangles: info.render.triangles,
         geometries: info.memory.geometries,
-        textures: info.memory.textures
+        textures: info.memory.textures,
+        ...cachedMeta.current
       }
       
       onMetricsUpdate(metrics)
@@ -88,11 +132,7 @@ export default function PerformanceMonitor({ metrics }: PerformanceMonitorProps)
   
   const performanceRating = getPerformanceRating(currentMetrics.fps)
   
-  // Log compact numeric values instead of an object (avoids "Object" in some logs)
-  console.debug(
-    `[PERF] fps=${currentMetrics.fps} ft=${currentMetrics.frameTime}ms mem=${currentMetrics.memoryMB}MB ` +
-      `dc=${currentMetrics.drawCalls} tri=${currentMetrics.triangles} geo=${currentMetrics.geometries} tex=${currentMetrics.textures}`
-  )
+  // Console logs disabled
 
   return (
     <div className="panel">
@@ -128,6 +168,18 @@ export default function PerformanceMonitor({ metrics }: PerformanceMonitorProps)
             <span>Memory:</span>
             <span className="metric-value">{currentMetrics.memoryMB}MB</span>
           </div>
+          {typeof currentMetrics.heapTotalMB === 'number' && (
+            <div className="metric-row">
+              <span>JS Heap:</span>
+              <span className="metric-value">{currentMetrics.memoryMB} / {currentMetrics.heapTotalMB} MB</span>
+            </div>
+          )}
+          {typeof currentMetrics.heapLimitMB === 'number' && (
+            <div className="metric-row">
+              <span>Heap Limit:</span>
+              <span className="metric-value">{currentMetrics.heapLimitMB} MB {typeof currentMetrics.heapUsedPct==='number' ? `(${currentMetrics.heapUsedPct}%)` : ''}</span>
+            </div>
+          )}
           <div className="metric-row">
             <span>Draw Calls:</span>
             <span className="metric-value">{currentMetrics.drawCalls}</span>
@@ -144,6 +196,42 @@ export default function PerformanceMonitor({ metrics }: PerformanceMonitorProps)
             <span>Textures:</span>
             <span className="metric-value">{currentMetrics.textures}</span>
           </div>
+          {typeof currentMetrics.deviceMemoryGB === 'number' && (
+            <div className="metric-row">
+              <span>Device Memory:</span>
+              <span className="metric-value">{currentMetrics.deviceMemoryGB} GB</span>
+            </div>
+          )}
+          {typeof currentMetrics.hardwareThreads === 'number' && (
+            <div className="metric-row">
+              <span>Threads:</span>
+              <span className="metric-value">{currentMetrics.hardwareThreads}</span>
+            </div>
+          )}
+          {typeof currentMetrics.dpr === 'number' && (
+            <div className="metric-row">
+              <span>DPR:</span>
+              <span className="metric-value">{currentMetrics.dpr}</span>
+            </div>
+          )}
+          {(typeof currentMetrics.canvasW === 'number' && typeof currentMetrics.canvasH === 'number') && (
+            <div className="metric-row">
+              <span>Canvas:</span>
+              <span className="metric-value">{currentMetrics.canvasW}×{currentMetrics.canvasH}</span>
+            </div>
+          )}
+          {(currentMetrics.gpuVendor || currentMetrics.gpuRenderer) && (
+            <div className="metric-row">
+              <span>GPU:</span>
+              <span className="metric-value">{[currentMetrics.gpuVendor, currentMetrics.gpuRenderer].filter(Boolean).join(' • ')}</span>
+            </div>
+          )}
+          {currentMetrics.glVersion && (
+            <div className="metric-row">
+              <span>GL Version:</span>
+              <span className="metric-value">{currentMetrics.glVersion}</span>
+            </div>
+          )}
         </div>
         
         <PerformanceAlerts metrics={currentMetrics} />

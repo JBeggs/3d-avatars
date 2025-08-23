@@ -78,18 +78,7 @@ export default function MobileGameControls({
           const absZ = Math.abs(inputZ)
           const dist = moveSpeed * dt
 
-          if (absX > 0 && absZ === 0) {
-            const variant = inputX > 0 ? 'turnRight' : 'turnLeft'
-            const forwardDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, tgt.rotation.y, 0))
-            tgt.position.addScaledVector(forwardDir, dist * 0.5)
-            tgt.userData?.setMoveState?.('walk')
-            tgt.userData?.setMoveVariant?.(variant)
-            const desiredYaw = Math.atan2(inputX, inputZ || -1)
-            const currentYaw = tgt.rotation.y
-            let deltaYaw = desiredYaw - currentYaw
-            deltaYaw = (deltaYaw + Math.PI) % (Math.PI * 2) - Math.PI
-            tgt.rotation.y = currentYaw + THREE.MathUtils.clamp(deltaYaw, -3 * dt, 3 * dt)
-          } else if (absX !== 0 || absZ !== 0) {
+          if (absX !== 0 || absZ !== 0) {
             const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
             const desiredYaw = Math.atan2(dir.x, dir.z)
             const currentYaw = tgt.rotation.y
@@ -101,8 +90,8 @@ export default function MobileGameControls({
             const forwardDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, tgt.rotation.y, 0))
             tgt.position.addScaledVector(forwardDir, dist)
             tgt.userData?.setMoveState?.('walk')
-            if (inputZ < 0) tgt.userData?.setMoveVariant?.('forward')
-            else if (inputZ > 0) tgt.userData?.setMoveVariant?.('backward')
+            if (inputZ > 0) tgt.userData?.setMoveVariant?.('backward')
+            else tgt.userData?.setMoveVariant?.('forward')
           }
         }
       }

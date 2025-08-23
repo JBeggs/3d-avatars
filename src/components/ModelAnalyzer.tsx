@@ -15,15 +15,7 @@ export default function ModelAnalyzer({
 }: ModelAnalyzerProps) {
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   
-  // Extra diagnostics: dump stats to console for correlation
-  if (modelStats) {
-    // Keep logs concise but informative
-    console.groupCollapsed('[ANALYZER]', modelName)
-    console.log('overview:', modelStats.overview)
-    console.log('performance:', modelStats.performance)
-    console.log('meshes(top10):', modelStats.meshes)
-    console.groupEnd()
-  }
+  // Diagnostics removed
   
   if (!modelStats) {
     return (
@@ -98,20 +90,7 @@ export default function ModelAnalyzer({
           </div>
         </div>
         
-        {animations.length > 0 && (
-          <div className="animations-section">
-            <div className="subsection-title">🎬 Animations ({animations.length})</div>
-            <div className="animation-list">
-              {animations.map((anim: any, idx: number) => (
-                <div key={idx} className="animation-item">
-                  <span className="anim-name">{anim.name || `Animation ${idx + 1}`}</span>
-                  <span className="anim-duration">{anim.duration}s</span>
-                  <span className="anim-tracks">{anim.tracks} tracks</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* Removed the plain animations list to avoid confusion with the interactive picker */}
         
         <button 
           className="toggle-details"

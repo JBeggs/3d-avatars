@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState, useEffect, useRef } from 'react'
 import type React from 'react'
 import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
@@ -51,6 +51,7 @@ function App() {
   const [autoRotate, setAutoRotate] = useState(DEFAULTS.rendering.autoRotate)
   const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' && (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768))
   const [targetRef, setTargetRef] = useState<React.RefObject<THREE.Object3D> | null>(null)
+  const orbitRef = useRef<any>(null)
 
   // Track mobile state on resize
   useEffect(() => {
@@ -69,7 +70,7 @@ function App() {
       <div className="canvas-container">
         <Canvas
           shadows={enableShadows}
-          camera={{ position: [5, 5, 5], fov: 75, near: 0.1, far: 10000 }}
+          camera={{ position: [0, 200, 1000.25], fov: 75, near: 0.1, far: 10000 }}
           gl={{ 
             antialias: true,
             alpha: true,
@@ -134,6 +135,7 @@ function App() {
           {/* {enableShadows && <ContactShadows opacity={0.4} scale={10} blur={1} far={10} resolution={256} color="#000000" />} */}
           
           <OrbitControls 
+            ref={orbitRef}
             makeDefault
             autoRotate={autoRotate}
             autoRotateSpeed={0.5}
@@ -143,6 +145,8 @@ function App() {
             enableDamping={true}
             dampingFactor={0.1}
             zoomSpeed={1.25}
+            minPolarAngle={0.05}
+            maxPolarAngle={Math.PI / 2 - 0.05}
             minDistance={0.5}
             maxDistance={2000}
           />
@@ -239,30 +243,39 @@ function App() {
         
         <PerformanceMonitor metrics={performanceMetrics} />
         
-        {/* Animation picker (grouped by variants under base headings) */}
+        {/* Animation picker (categorized for clarity) */}
         {animNames.length > 0 && (() => {
-          const groups: Record<string, string[]> = {}
-          const baseOf = (n: string) => {
-            // Strip trailing numeric or roman numeral variants (e.g., "Turn Left 2" / "Turn Left III")
-            const withoutParens = n.replace(/\s*\([^)]*\)$/, '')
-            const trimmed = withoutParens.replace(/\s+(?:[0-9]+|I{1,3}|IV|V|VI{0,3}|IX|X)$/i, '')
-            return trimmed.trim()
+          const byCategory: Record<string, string[]> = {
+            Walk: [],
+            Run: [],
+            Turn: [],
+            Jump: [],
+            Fight: [],
+            Other: []
           }
+          const isMatch = (name: string, patterns: (string|RegExp)[]) =>
+            patterns.some(p => typeof p === 'string' ? name.toLowerCase().includes(p) : p.test(name))
+
           for (const name of animNames) {
-            const b = baseOf(name)
-            if (!groups[b]) groups[b] = []
-            groups[b].push(name)
+            const lower = name.toLowerCase()
+            if (isMatch(lower, ['walk', 'locomotion', /stride/i])) byCategory.Walk.push(name)
+            else if (isMatch(lower, ['run', 'sprint'])) byCategory.Run.push(name)
+            else if (isMatch(lower, ['turn', 'rotate', 'pivot'])) byCategory.Turn.push(name)
+            else if (isMatch(lower, ['jump', 'hop'])) byCategory.Jump.push(name)
+            else if (isMatch(lower, ['punch', 'kick', 'attack', 'melee', 'boxing', 'mma', 'fight'])) byCategory.Fight.push(name)
+            else byCategory.Other.push(name)
           }
-          const entries = Object.entries(groups).sort((a,b) => a[0].localeCompare(b[0]))
+
+          const order: Array<keyof typeof byCategory> = ['Walk','Run','Turn','Fight','Jump','Other']
           return (
             <div className="panel">
               <div className="section-title">🎬 Animations</div>
-              <div style={{ maxHeight: 320, overflow: 'auto', paddingRight: 8 }}>
-                {entries.map(([base, variants]) => (
-                  <div key={base} style={{ marginBottom: 10 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 6 }}>{base}</div>
+              <div style={{ maxHeight: 360, overflow: 'auto', paddingRight: 8, display: 'grid', gap: 12 }}>
+                {order.map(cat => byCategory[cat].length > 0 && (
+                  <div key={cat}>
+                    <div style={{ fontWeight: 600, marginBottom: 6 }}>{cat}</div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {variants.sort((a,b)=>a.localeCompare(b)).map((name) => (
+                      {byCategory[cat].sort((a,b)=>a.localeCompare(b)).map((name) => (
                         <button
                           key={name}
                           onClick={() => setRequestedAnim(name)}

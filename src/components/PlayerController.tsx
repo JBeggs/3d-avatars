@@ -70,12 +70,8 @@ export default function PlayerController({
     const absZ = Math.abs(inputZ)
     let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
 
-    if (absX > 0 && absZ === 0) {
-      // Turn left/right animation request, with gentle forward motion to feel like walking turn
-      variant = inputX > 0 ? 'turnRight' : 'turnLeft'
-      forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
-      target.position.addScaledVector(forward, dist * 0.5)
-    } else if (absX !== 0 || absZ !== 0) {
+    if (absX !== 0 || absZ !== 0) {
+      // Always face input direction and move there (strafe supported)
       const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)
       const currentYaw = target.rotation.y
@@ -88,9 +84,8 @@ export default function PlayerController({
       forward.set(0, 0, -1).applyEuler(new THREE.Euler(0, target.rotation.y, 0))
       target.position.addScaledVector(forward, dist)
 
-      // Determine forward/backward by input Z
-      if (inputZ < 0) variant = 'forward'
-      else if (inputZ > 0) variant = 'backward'
+      // Treat neutral/forward Z as forward; only positive Z is backward
+      variant = inputZ > 0 ? 'backward' : 'forward'
     }
 
     const translating = (absX !== 0 || absZ !== 0)
