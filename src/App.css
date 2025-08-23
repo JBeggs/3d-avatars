@@ -813,6 +813,21 @@ input:checked + .toggle-slider:before {
   }
 }
 
+/* Zoom Controls Responsive */
+@media (max-width: 768px) {
+  /* Move zoom controls to right edge on mobile */
+  .zoom-controls {
+    right: 20px !important;
+  }
+}
+
+@media (min-width: 769px) {
+  /* Keep zoom controls left of sidebar on desktop */
+  .zoom-controls {
+    right: 380px !important;
+  }
+}
+
 /* Error Boundary */
 .error-boundary {
   padding: 20px;

@@ -13,6 +13,8 @@ interface ModelViewerProps {
   onLoadingTime?: (time: number) => void
   onAnimationsLoaded?: (names: string[]) => void
   requestedAnimation?: string | null
+  onTargetReady?: (ref: React.RefObject<THREE.Group>) => void
+  enableThirdPersonCamera?: boolean
 }
 
 export default function ModelViewer({ 
@@ -21,7 +23,9 @@ export default function ModelViewer({
   onStatsUpdate, 
   onLoadingTime,
   onAnimationsLoaded,
-  requestedAnimation
+  requestedAnimation,
+  onTargetReady,
+  enableThirdPersonCamera = true
 }: ModelViewerProps) {
   const meshRef = useRef<THREE.Group>(null)
   const bounds = useBounds()
@@ -169,6 +173,19 @@ export default function ModelViewer({
     if (state === 'idle') actions[key]?.setEffectiveTimeScale(1.0)
   }
 
+  // Expose minimal animation control hooks to external controllers (e.g., mobile joystick)
+  useEffect(() => {
+    const tgt = meshRef.current as any
+    if (!tgt) return
+    tgt.userData = tgt.userData || {}
+    tgt.userData.setMoveState = (state: 'idle' | 'walk' | 'run') => {
+      setMoveAnimation(state)
+    }
+    tgt.userData.setMoveVariant = (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => {
+      setMoveAnimation(lastMoveStateRef.current, variant)
+    }
+  }, [meshRef.current])
+
   function playOneShotAction(nameHints: string[]) {
     if (!actions || !mixer) return
     if (actionLockRef.current.locked) return
@@ -307,6 +324,11 @@ export default function ModelViewer({
       bounds.refresh(meshRef.current).fit()
     }
   }, [bounds, scene])
+
+  // Expose target ref to parent for mobile controls
+  useEffect(() => {
+    if (onTargetReady) onTargetReady(meshRef as unknown as React.RefObject<THREE.Group>)
+  }, [onTargetReady])
   
   // Optional rotation animation
   useFrame((state) => {
@@ -344,14 +366,16 @@ export default function ModelViewer({
           if (action === 'block_end') endLoopingAction()
         }}
       />
-      {/* Third person camera that follows the model */}
-      <ThirdPersonCamera
-        targetRef={meshRef as any}
-        distance={DEFAULTS.camera.distance}
-        height={DEFAULTS.camera.height}
-        lookHeight={DEFAULTS.camera.lookHeight}
-        smooth={DEFAULTS.camera.smooth}
-      />
+      {/* Third person camera that follows the model (disabled on mobile if needed) */}
+      {enableThirdPersonCamera && (
+        <ThirdPersonCamera
+          targetRef={meshRef as any}
+          distance={DEFAULTS.camera.distance}
+          height={DEFAULTS.camera.height}
+          lookHeight={DEFAULTS.camera.lookHeight}
+          smooth={DEFAULTS.camera.smooth}
+        />
+      )}
     </group>
   )
 }

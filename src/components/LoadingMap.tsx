@@ -5,13 +5,16 @@ import * as THREE from 'three'
 interface LoadingMapProps {
   /** Optional scale factor for the entire map */
   scale?: number
+  /** World extent (edge-to-edge size of map), independent of scale */
+  extent?: number
 }
 
 /**
  * Component that loads and displays the procedurally generated loading screen map
  */
 export default function LoadingMap({ 
-  scale = 1 
+  scale = 1,
+  extent = 2000
 }: LoadingMapProps) {
   const { scene } = useThree()
   
@@ -25,7 +28,7 @@ export default function LoadingMap({
     
     // Create basic ground (simplified version)
     const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x66885a, roughness: 1.0 })
-    const groundGeometry = new THREE.PlaneGeometry(2000 * scale, 2000 * scale, 64, 64)
+    const groundGeometry = new THREE.PlaneGeometry(extent, extent, 64, 64)
     groundGeometry.rotateX(-Math.PI / 2)
     
     // Add some height variation to the simplified ground
@@ -47,7 +50,7 @@ export default function LoadingMap({
       metalness: 0.1, 
       roughness: 0.1 
     })
-    const pondGeometry = new THREE.CircleGeometry(35 * scale, 32)
+    const pondGeometry = new THREE.CircleGeometry(0.0175 * extent, 32)
     pondGeometry.rotateX(-Math.PI / 2)
     const pond = new THREE.Mesh(pondGeometry, waterMaterial)
     pond.position.set(0, 0.2 * scale, 0)
@@ -56,7 +59,7 @@ export default function LoadingMap({
     // Add road
     const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 1 })
     const road = new THREE.Mesh(
-      new THREE.RingGeometry(100 * scale, 115 * scale, 64), 
+      new THREE.RingGeometry(0.05 * extent, 0.0575 * extent, 64), 
       roadMaterial
     )
     road.rotation.x = -Math.PI / 2
@@ -74,12 +77,12 @@ export default function LoadingMap({
     }
     
     // Add simplified trees (fewer for performance)
-    const treeCount = Math.min(100, 900 * scale)
+    const treeCount = Math.min(300, Math.floor(0.45 * extent / 10))
     const trunkGeometry = new THREE.CylinderGeometry(1.2 * scale, 1.2 * scale, 18 * scale, 6)
     const crownGeometry = new THREE.ConeGeometry(9 * scale, 22 * scale, 8)
     
     for (let i = 0; i < treeCount; i++) {
-      const [x, z] = randomInRing(120 * scale, 2000 * scale * 0.47)
+      const [x, z] = randomInRing(0.06 * extent, 0.47 * extent)
       const h = hAt(x, z) * scale
       const trunkHeight = (18 + Math.random() * 6) * scale
       
@@ -97,7 +100,7 @@ export default function LoadingMap({
     }
     
     return elements
-  }, [scale])
+  }, [scale, extent])
   
   useEffect(() => {
     // Add all map elements to the scene

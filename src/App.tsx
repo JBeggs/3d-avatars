@@ -1,4 +1,6 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useState, useEffect } from 'react'
+import type React from 'react'
+import * as THREE from 'three'
 import { Canvas } from '@react-three/fiber'
 import { 
   OrbitControls, 
@@ -19,6 +21,7 @@ import OptimizationControls from './components/OptimizationControls'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoadingMap from './components/LoadingMap'
 import ViewControls from './components/ViewControls'
+import MobileGameControls from './components/MobileGameControls'
 // Using a fixed sidebar again; removed draggable panel
 
 import './App.css'
@@ -47,6 +50,19 @@ function App() {
   const [showPerformance, setShowPerformance] = useState(DEFAULTS.rendering.showPerformance)
   const [showModelInfo, setShowModelInfo] = useState(DEFAULTS.rendering.showModelInfo)
   const [autoRotate, setAutoRotate] = useState(DEFAULTS.rendering.autoRotate)
+  const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' && (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768))
+  const [targetRef, setTargetRef] = useState<React.RefObject<THREE.Object3D> | null>(null)
+
+  // Track mobile state on resize
+  useEffect(() => {
+    const check = () => {
+      const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth <= 768
+      setIsMobile(mobile)
+    }
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
   
 
   return (
@@ -97,7 +113,7 @@ function App() {
                 </div>
               </Html>
             }>
-              <LoadingMap scale={25} />
+              <LoadingMap scale={0.5} extent={2000} />
               
               <ModelViewer 
                 modelPath={currentModel.path}
@@ -106,6 +122,8 @@ function App() {
                 onLoadingTime={setLoadingTime}
                 onAnimationsLoaded={setAnimNames}
                 requestedAnimation={requestedAnim}
+                onTargetReady={(ref) => setTargetRef(ref as unknown as React.RefObject<THREE.Object3D>)}
+                enableThirdPersonCamera={false}
               />
               
               <PerformanceCollector onMetricsUpdate={setPerformanceMetrics} />
@@ -115,34 +133,44 @@ function App() {
           {enableShadows && <ContactShadows opacity={0.4} scale={10} blur={1} far={10} resolution={256} color="#000000" />}
           
           <OrbitControls 
+            makeDefault
             autoRotate={autoRotate}
             autoRotateSpeed={0.5}
-            enablePan={true}
+            enablePan={!isMobile}
             enableZoom={true}
-            enableRotate={true}
+            enableRotate={!isMobile}
             enableDamping={true}
             dampingFactor={0.1}
-            touches={{
-              ONE: 2, // ROTATE
-              TWO: 0  // DOLLY (zoom)
-            }}
-            minDistance={1}
-            maxDistance={200}
+            zoomSpeed={1.25}
+            minDistance={0.5}
+            maxDistance={2000}
           />
           
           <EffectComposer>
             <SMAA />
           </EffectComposer>
+
+          {/* Mobile controls moved outside Canvas to ensure fixed positioning */}
         </Canvas>
         
         {/* Mobile and Desktop View Controls - outside Canvas */}
         <ViewControls 
           showZoomControls={true}
-          showMobileControls={true}
+          showMobileControls={!isMobile}
           minDistance={1}
           maxDistance={200}
           zoomStep={5}
         />
+
+        {/* Mobile controls outside Canvas for consistent bottom-left placement */}
+        {isMobile && (
+          <MobileGameControls 
+            target={targetRef as any}
+            moveSpeed={5}
+            mobileOnly={true}
+            actionLabel="A"
+          />
+        )}
         
         <Loader />
       </div>
