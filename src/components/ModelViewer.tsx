@@ -75,6 +75,11 @@ export default function ModelViewer({
   const currentActionRef = useRef<string | null>(null)
   const lastMoveStateRef = useRef<'idle' | 'walk' | 'run'>('idle')
   const actionLockRef = useRef<{ locked: boolean; type?: 'oneshot' | 'block' | 'turn' }>({ locked: false })
+  const actionGroupsRef = useRef<{ punch: string[]; kick: string[]; special: string[] }>({ punch: [], kick: [], special: [] })
+  const actionIndexRef = useRef<{ punch: number; kick: number; special: number }>({ punch: 0, kick: 0, special: 0 })
+  const rootMotionRef = useRef<{ active: boolean; startWorld: THREE.Vector3; startLocal: THREE.Vector3 }>(
+    { active: false, startWorld: new THREE.Vector3(), startLocal: new THREE.Vector3() }
+  )
 
   // Report available animation names up to parent once
   useEffect(() => {
@@ -85,12 +90,27 @@ export default function ModelViewer({
     // console.log('[ANIM] available', list)
     onAnimationsLoaded(list)
   }, [clips, actions, onAnimationsLoaded])
-  // Start with "Boxing" by default if available, otherwise Idle, otherwise first clip
+
+  // Build punch/kick/special groups for cycling actions on mobile
+  useEffect(() => {
+    if (!actions) return
+    const keys = Object.keys(actions)
+    const isPunch = (k: string) => /punch|boxing|jab|hook|upper/i.test(k)
+    const isKick = (k: string) => /kick|mma_kick|roundhouse|front\s*kick/i.test(k)
+    const isSpecial = (k: string) => /special|magic|ability|skill|attack(?!.*punch)(?!.*kick)/i.test(k)
+    actionGroupsRef.current = {
+      punch: keys.filter(isPunch),
+      kick: keys.filter(isKick),
+      special: keys.filter(isSpecial)
+    }
+  }, [actions])
+
+  // Start with Boxing by default if available, otherwise Idle/Stand
   useEffect(() => {
     if (!actions) return
     const keys = Object.keys(actions)
     const find = (name: string) => keys.find(k => k.toLowerCase().includes(name))
-    const startKey = find('boxing') || find('idle') || keys[0]
+    const startKey = find('boxing') || find('idle') || find('stand') || keys[0]
     if (startKey) {
       mixer.stopAllAction()
       actions[startKey]?.reset().fadeIn(0.2).play()
@@ -142,7 +162,7 @@ export default function ModelViewer({
       return undefined
     }
     let key: string | undefined
-    if (state === 'idle') key = findByPatterns([/\bidle\b/i])
+    if (state === 'idle') key = findByPatterns([/boxing/i, /\bidle\b/i, /\bstand\b/i])
     else if (state === 'walk') {
       // Always use the forward walk clip for any walk variant (forward/back/turn)
       key = findWalkForward()
@@ -163,19 +183,6 @@ export default function ModelViewer({
     if (state === 'walk') actions[key]?.setEffectiveTimeScale(1.0)
     if (state === 'idle') actions[key]?.setEffectiveTimeScale(1.0)
   }
-
-  // Expose minimal animation control hooks to external controllers (e.g., mobile joystick)
-  useEffect(() => {
-    const tgt = meshRef.current as any
-    if (!tgt) return
-    tgt.userData = tgt.userData || {}
-    tgt.userData.setMoveState = (state: 'idle' | 'walk' | 'run') => {
-      setMoveAnimation(state)
-    }
-    tgt.userData.setMoveVariant = (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => {
-      setMoveAnimation(lastMoveStateRef.current, variant)
-    }
-  }, [meshRef.current])
 
   function playOneShotAction(nameHints: string[]) {
     if (!actions || !mixer) return
@@ -227,6 +234,84 @@ export default function ModelViewer({
     setMoveAnimation(lastMoveStateRef.current)
   }
 
+  function playExactOnce(key: string) {
+    if (!actions || !mixer || !key) return
+    // Root-motion capture start
+    try {
+      if (meshRef.current) {
+        scene.getWorldPosition(rootMotionRef.current.startWorld)
+        rootMotionRef.current.startLocal.copy(scene.position)
+        rootMotionRef.current.active = true
+      }
+    } catch {}
+    mixer.stopAllAction()
+    const action = actions[key]
+    if (!action) return
+    action.reset()
+    action.setLoop(THREE.LoopOnce, 1)
+    action.clampWhenFinished = true
+    action.fadeIn(0.05).play()
+    actionLockRef.current = { locked: true, type: 'oneshot' }
+    const handler = () => {
+      // On finish, apply root motion delta to parent and reset child local
+      try {
+        if (meshRef.current) {
+          const endWorld = new THREE.Vector3()
+          scene.getWorldPosition(endWorld)
+          const delta = endWorld.sub(rootMotionRef.current.startWorld)
+          meshRef.current.position.add(delta)
+          scene.position.copy(rootMotionRef.current.startLocal)
+        }
+      } catch {}
+      rootMotionRef.current.active = false
+      actionLockRef.current = { locked: false }
+      setMoveAnimation(lastMoveStateRef.current)
+      action.getMixer().removeEventListener('finished', handler)
+    }
+    action.getMixer().addEventListener('finished', handler)
+  }
+
+  function doCycledAction(kind: 'punch' | 'kick' | 'special') {
+    const group = actionGroupsRef.current[kind]
+    if (!group || group.length === 0) return
+    const idx = actionIndexRef.current[kind] % group.length
+    const key = group[idx]
+    actionIndexRef.current[kind] = (idx + 1) % group.length
+    playExactOnce(key)
+  }
+
+  // Expose minimal animation control hooks to external controllers (e.g., mobile joystick)
+  useEffect(() => {
+    const tgt = meshRef.current as any
+    if (!tgt) return
+    tgt.userData = tgt.userData || {}
+    tgt.userData.setMoveState = (state: 'idle' | 'walk' | 'run') => {
+      setMoveAnimation(state)
+    }
+    tgt.userData.setMoveVariant = (variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null) => {
+      setMoveAnimation(lastMoveStateRef.current, variant)
+    }
+    tgt.userData.doMobileAction = (kind: 'punch' | 'kick' | 'special' | 'jump') => {
+      if (kind === 'jump') {
+        playOneShotAction(['standing jump', 'stand jump', 'idle jump', 'jump in place', 'vertical jump', 'jump'])
+      } else {
+        // Cycle punch/kick/special
+        const group = ((): string[] => {
+          const keys = actions ? Object.keys(actions) : []
+          if (kind === 'punch') return keys.filter(k => /punch|boxing|jab|hook|upper/i.test(k))
+          if (kind === 'kick') return keys.filter(k => /kick|mma_kick|roundhouse|front\s*kick/i.test(k))
+          return keys.filter(k => /special|magic|ability|skill|attack(?!.*punch)(?!.*kick)/i.test(k))
+        })()
+        if (group.length === 0) return
+        const idxKey = `__idx_${kind}`
+        ;(tgt.userData as any)[idxKey] = ((tgt.userData as any)[idxKey] || 0) % group.length
+        const key = group[(tgt.userData as any)[idxKey]]
+        ;(tgt.userData as any)[idxKey] = ((tgt.userData as any)[idxKey] + 1) % group.length
+        playExactOnce(key)
+      }
+    }
+  }, [meshRef.current])
+
   // Deep diagnostic logging without mutating the scene
   useEffect(() => {
     if (!scene) return
@@ -252,7 +337,7 @@ export default function ModelViewer({
         const triCount = indexCount ? indexCount / 3 : Math.floor(vertexCount / 3)
 
         console.groupCollapsed(`[MESH] ${obj.name || '(unnamed)'} vtx=${vertexCount} tri=${triCount}`)
-        console.log(`pos=(${obj.position.x.toFixed(2)},${obj.position.y.toFixed(2)},${obj.position.z.toFixed(2)}) rot=(${obj.rotation.x.toFixed(2)},${obj.rotation.y.toFixed(2)},${obj.rotation.z.toFixed(2)}) scale=(${obj.scale.x.toFixed(2)},${obj.scale.y.toFixed(2)},${obj.scale.z.toFixed(2)}) vis=${obj.visible}`)
+        console.log(`pos=(${obj.position.x.toFixed(2)},${obj.position.y.toFixed(2)},${obj.position.z.toFixed(2)}) rot=(${obj.rotation.x.toFixed(2)},${obj.rotation.y.toFixed(2)},${obj.rotation.z.toFixed(2)}) scale=(${obj.scale.x.toFixed(2)},${obj.scale.y.toFixed(2)},${obj.scale.z.toFixed(2)}) vis=${obj.visible})`)
 
         const logMaterial = (mat: any, tag: string) => {
           if (!mat) { console.log(tag, 'material: <none>'); return }

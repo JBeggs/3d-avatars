@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
 interface PlayerControllerProps {
@@ -14,15 +14,19 @@ interface PlayerControllerProps {
 
 export default function PlayerController({
   targetRef,
-  moveSpeed = 2,
+  moveSpeed = 60,
   runMultiplier = 2,
   turnSpeed = 3,
   onMoveStateChange,
   onAction,
   onMoveVariantChange
 }: PlayerControllerProps) {
+  const { camera } = useThree()
   const keys = useRef<Record<string, boolean>>({})
   const forward = new THREE.Vector3(0, 0, -1)
+  const camForward = new THREE.Vector3()
+  const camRight = new THREE.Vector3()
+  const up = new THREE.Vector3(0, 1, 0)
   const lastState = useRef<'idle' | 'walk' | 'run'>('idle')
   const lastVariant = useRef<'forward' | 'backward' | 'turnLeft' | 'turnRight' | null>(null)
 
@@ -65,14 +69,29 @@ export default function PlayerController({
     if (keys.current['KeyD'] || keys.current['ArrowRight']) inputX += 1
     if (keys.current['KeyW'] || keys.current['ArrowUp']) inputZ -= 1
     if (keys.current['KeyS'] || keys.current['ArrowDown']) inputZ += 1
+    // Override with mobile joystick input if provided by target
+    const mobileInput: { x: number; z: number } | undefined = (target as any)?.userData?.mobileInput
+    if (mobileInput) {
+      inputX = mobileInput.x
+      inputZ = mobileInput.z
+    }
 
     const absX = Math.abs(inputX)
     const absZ = Math.abs(inputZ)
     let variant: 'forward' | 'backward' | 'turnLeft' | 'turnRight' | null = null
 
     if (absX !== 0 || absZ !== 0) {
-      // Always face input direction and move there (strafe supported)
-      const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
+      // Camera-relative movement: up = away from camera, down = towards camera
+      camera.getWorldDirection(camForward)
+      camForward.y = 0
+      camForward.normalize()
+      camRight.crossVectors(camForward, up).normalize()
+
+      const dir = new THREE.Vector3()
+      // Invert both axes per request: up/down and left/right swapped
+      dir.addScaledVector(camForward, inputZ)
+      dir.addScaledVector(camRight, -inputX)
+      if (dir.lengthSq() > 0.0001) dir.normalize()
       const desiredYaw = Math.atan2(dir.x, dir.z)
       const currentYaw = target.rotation.y
       let delta = desiredYaw - currentYaw

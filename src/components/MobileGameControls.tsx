@@ -33,18 +33,13 @@ export default function MobileGameControls({
   const [movement, setMovement] = useState({ x: 0, z: 0 })
   const [isMoving, setIsMoving] = useState(false)
   
-  // Camera look state (kept for future)
-  const [looking, setLooking] = useState(false)
-  // Keeping look state minimal; not used when outside Canvas
-  const lastLookPosRef = useRef({ x: 0, y: 0 })
+  // Camera look removed
   
   // Joystick state
   const [joystickActive, setJoystickActive] = useState(false)
   const [joystickPos, setJoystickPos] = useState({ x: 0, y: 0 })
   const joystickRef = useRef<HTMLDivElement>(null)
-  const lookAreaRef = useRef<HTMLDivElement>(null)
   const joystickTouchId = useRef<number | null>(null)
-  const lookTouchId = useRef<number | null>(null)
   const rafId = useRef<number | null>(null)
 
   // Detect mobile device
@@ -73,13 +68,13 @@ export default function MobileGameControls({
           tgt.userData?.setMoveState?.('idle')
         } else {
           const inputX = movement.x
-          const inputZ = movement.z // negative = forward
+          const inputZ = -movement.z // invert up/down per request
           const absX = Math.abs(inputX)
           const absZ = Math.abs(inputZ)
           const dist = moveSpeed * dt
 
           if (absX !== 0 || absZ !== 0) {
-            const dir = new THREE.Vector3(inputX, 0, inputZ).normalize()
+            const dir = new THREE.Vector3(-inputX, 0, inputZ).normalize()
             const desiredYaw = Math.atan2(dir.x, dir.z)
             const currentYaw = tgt.rotation.y
             let deltaYaw = desiredYaw - currentYaw
@@ -90,8 +85,9 @@ export default function MobileGameControls({
             const forwardDir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(0, tgt.rotation.y, 0))
             tgt.position.addScaledVector(forwardDir, dist)
             tgt.userData?.setMoveState?.('walk')
-            if (inputZ > 0) tgt.userData?.setMoveVariant?.('backward')
-            else tgt.userData?.setMoveVariant?.('forward')
+            // With inverted Z: inputZ > 0 corresponds to joystick up → forward
+            if (inputZ > 0) tgt.userData?.setMoveVariant?.('forward')
+            else tgt.userData?.setMoveVariant?.('backward')
           }
         }
       }
@@ -181,38 +177,7 @@ export default function MobileGameControls({
   }
 
   // Look area handlers (no camera control outside Canvas)
-  const handleLookStart = (e: React.TouchEvent | React.MouseEvent) => {
-    e.preventDefault()
-    setLooking(true)
-    let clientX: number
-    let clientY: number
-    if ('touches' in e) {
-      lookTouchId.current = e.touches[0]?.identifier ?? null
-      clientX = e.touches[0].clientX
-      clientY = e.touches[0].clientY
-    } else {
-      lookTouchId.current = null
-      clientX = (e as React.MouseEvent).clientX
-      clientY = (e as React.MouseEvent).clientY
-    }
-    lastLookPosRef.current = { x: clientX, y: clientY }
-  }
-
-  const handleLookMove = (e: React.TouchEvent | React.MouseEvent) => {
-    if (!looking) return
-    e.preventDefault()
-    // Intentionally no camera manipulation here
-  }
-
-  const handleLookEnd = (e?: React.TouchEvent | React.MouseEvent) => {
-    if (e && 'changedTouches' in e) {
-      const activeId = lookTouchId.current
-      const ended = Array.from(e.changedTouches).some(t => t.identifier === activeId)
-      if (!ended) return
-    }
-    lookTouchId.current = null
-    setLooking(false)
-  }
+  // Look handlers removed
 
   // Don't render on desktop if mobileOnly is true
   if (mobileOnly && !isMobile) return null
@@ -283,101 +248,63 @@ export default function MobileGameControls({
         />
       </div>
 
-      {/* Look Area (Right Side) */}
+      {/* Center camera toggle & Action buttons */}
       <div
-        ref={lookAreaRef}
         style={{
           position: 'fixed',
-          bottom: '40px',
-          right: '40px',
-          width: '200px',
-          height: '120px',
-          borderRadius: '12px',
-          background: 'rgba(255, 255, 255, 0.05)',
-          border: '2px solid rgba(255, 255, 255, 0.2)',
-          zIndex: 2147483647,
-          touchAction: 'none',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-          WebkitTouchCallout: 'none',
-          WebkitTapHighlightColor: 'transparent',
-          outline: 'none',
+          bottom: 'max(10px, env(safe-area-inset-bottom, 0px))',
+          right: 'max(10px, env(safe-area-inset-right, 0px))',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'rgba(255, 255, 255, 0.7)',
-          fontSize: '14px',
-          textAlign: 'center',
+          flexDirection: 'column',
+          gap: '10px',
+          zIndex: 2147483647,
           pointerEvents: 'auto'
         }}
-        tabIndex={-1}
-        onTouchStart={handleLookStart}
-        onTouchMove={handleLookMove}
-        onTouchEnd={(e) => handleLookEnd(e)}
-        onTouchCancel={(e) => handleLookEnd(e)}
-        onMouseDown={handleLookStart}
-        onMouseMove={handleLookMove}
-        onMouseUp={(e) => handleLookEnd(e)}
-        onMouseLeave={(e) => handleLookEnd(e)}
       >
-        👁️ Look Around
+        <button
+          style={{
+            padding: '10px 14px',
+            borderRadius: 12,
+            border: '2px solid rgba(255,255,255,0.4)',
+            background: 'rgba(0,0,0,0.6)',
+            color: '#fff',
+            fontWeight: 600
+          }}
+          onClick={() => {
+            const tgt = target?.current as any
+            if (!tgt) return
+            const pos = tgt.position
+            // Store a request for recentering; App/OrbitControls can poll this if desired
+            tgt.userData = { ...(tgt.userData||{}), requestCenterOnTarget: { x: pos.x, y: pos.y + 100, z: pos.z } }
+          }}
+        >
+          Center
+        </button>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <button
+            aria-label="Jump"
+            style={{ width: 56, height: 56, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.5)', background: 'rgba(120,200,255,0.9)', color: '#003', fontSize: 22, fontWeight: 700 }}
+            onClick={() => { const tgt = target?.current as any; tgt?.userData?.doMobileAction?.('jump') }}
+          >⤴️</button>
+          <button
+            aria-label="Punch"
+            style={{ width: 56, height: 56, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.5)', background: 'rgba(200,0,0,0.8)', color: '#fff', fontSize: 22, fontWeight: 700 }}
+            onClick={() => { const tgt = target?.current as any; tgt?.userData?.doMobileAction?.('punch') }}
+          >🥊</button>
+          <button
+            aria-label="Kick"
+            style={{ width: 56, height: 56, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.5)', background: 'rgba(0,120,255,0.8)', color: '#fff', fontSize: 22, fontWeight: 700 }}
+            onClick={() => { const tgt = target?.current as any; tgt?.userData?.doMobileAction?.('kick') }}
+          >🦵</button>
+          <button
+            aria-label="Special"
+            style={{ width: 56, height: 56, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.5)', background: 'rgba(255,180,0,0.85)', color: '#fff', fontSize: 22, fontWeight: 700 }}
+            onClick={() => { const tgt = target?.current as any; tgt?.userData?.doMobileAction?.('special') }}
+          >✨</button>
+        </div>
       </div>
 
-      {/* Action Button */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: '180px',
-          right: '60px',
-          width: '60px',
-          height: '60px',
-          borderRadius: '50%',
-          background: 'rgba(255, 100, 100, 0.8)',
-          border: '3px solid rgba(255, 255, 255, 0.6)',
-          zIndex: 2147483647,
-          touchAction: 'none',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-          WebkitTouchCallout: 'none',
-          WebkitTapHighlightColor: 'transparent',
-          outline: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          fontSize: '24px',
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
-          pointerEvents: 'auto'
-        }}
-        tabIndex={-1}
-        onTouchStart={(e) => { e.preventDefault(); onAction?.() }}
-        onMouseDown={(e) => { e.preventDefault(); onAction?.() }}
-      >
-        {actionLabel}
-      </div>
-
-      {/* Instructions */}
-      <div
-        style={{
-          position: 'fixed',
-          top: '20px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          background: 'rgba(0, 0, 0, 0.8)',
-          color: 'white',
-          padding: '12px 16px',
-          borderRadius: '16px',
-          fontSize: '14px',
-          textAlign: 'center',
-          zIndex: 2147483647,
-          maxWidth: '90vw',
-          pointerEvents: 'none'
-        }}
-      >
-        🕹️ <strong>Left:</strong> Move • <strong>Right:</strong> Look • <strong>Red:</strong> Action
-      </div>
+      {/* Action button and instruction banner intentionally removed */}
     </>
   )
 }

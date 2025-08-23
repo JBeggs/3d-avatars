@@ -63,7 +63,21 @@ function App() {
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
   }, [])
-  
+
+  // Honor mobile "Center" requests
+  useEffect(() => {
+    const id = setInterval(() => {
+      const obj = targetRef?.current as any
+      const controls = orbitRef.current
+      const req = obj?.userData?.requestCenterOnTarget
+      if (obj && controls && req) {
+        controls.target.set(req.x, req.y, req.z)
+        controls.update?.()
+        delete obj.userData.requestCenterOnTarget
+      }
+    }, 200)
+    return () => clearInterval(id)
+  }, [targetRef])
 
   return (
     <div className="app">
@@ -75,9 +89,9 @@ function App() {
             antialias: true,
             alpha: true,
             powerPreference: 'high-performance',
-            logarithmicDepthBuffer: true
+            logarithmicDepthBuffer: !isMobile
           }}
-          dpr={[1, 2]}
+          dpr={isMobile ? 1 : [1, 2]}
           performance={{ min: 0.5 }}
           style={{ 
             width: '100%', 
@@ -93,7 +107,7 @@ function App() {
           )}
           
           {/* Diagnostic lighting */}
-          {online && (
+          {online && !isMobile && (
             <Environment preset={environmentPreset} blur={0.5} />
           )}
           <ambientLight intensity={0.5} />
@@ -131,9 +145,6 @@ function App() {
             </Suspense>
           </ErrorBoundary>
           
-          {/* Temporarily disable contact shadows to avoid dark overlay when zooming far out */}
-          {/* {enableShadows && <ContactShadows opacity={0.4} scale={10} blur={1} far={10} resolution={256} color="#000000" />} */}
-          
           <OrbitControls 
             ref={orbitRef}
             makeDefault
@@ -151,11 +162,11 @@ function App() {
             maxDistance={2000}
           />
           
-          <EffectComposer>
-            <SMAA />
-          </EffectComposer>
-
-          {/* Mobile controls moved outside Canvas to ensure fixed positioning */}
+          {!isMobile && (
+            <EffectComposer>
+              <SMAA />
+            </EffectComposer>
+          )}
         </Canvas>
         
         {/* Mobile and Desktop View Controls - outside Canvas */}
@@ -171,7 +182,7 @@ function App() {
         {isMobile && (
           <MobileGameControls 
             target={targetRef as any}
-            moveSpeed={5}
+            moveSpeed={60}
             mobileOnly={true}
             actionLabel="A"
           />
@@ -301,7 +312,9 @@ function App() {
         
         <OptimizationControls 
           modelPath={currentModel.path}
-          onOptimized={() => {}}
+          onOptimized={(optimizedPath) => {
+            console.log('Model optimized:', optimizedPath)
+          }}
         />
       </div>
     </div>
